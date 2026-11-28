@@ -922,12 +922,47 @@ Activates `orgx-command-map' under \\`C-c o'."
 
 (defvar orgx-todo-keywords
   '((sequence "TODO(t)" "|" "DONE(d!)")
-    (sequence "QUESTION(q)" "|" "ANSWERED(a@)")
-    (sequence "INPROGRESS" "|" "COMPLETE")
-    (sequence "CONSIDER(c)" "MUST(m)" "|" "ACKNOWLEDGED(k@)" "IGNORED(u)" "REJECTED(r)" "DISMISSED(p)")
-    (sequence "BACKLOG(b)" "SCHEDULED(s)" "|" "GONEAWAY(g@)" "INCOMPLETE(i@)")
-    (sequence "BLOCKED(o)" "PAUSED(h)" "|" "SKIPPED(j@)" "CANCELED(x@)" "INCOMPLETE(i@)" "ABANDONED(l@)"))
+    (sequence "QUESTION(q)" "|" "ANSWERED(a@)" "IGNORED(u)")
+    (sequence "INPROGRESS(n!)" "|" "COMPLETE(c!)" "GONEAWAY(g!)" "INCOMPLETE(i!)")
+    (sequence "CONSIDER(s)" "MUST(m)" "|" "ACKNOWLEDGED(k!)" "REJECTED(r@)" "DISMISSED(p!)")
+    (sequence "BACKLOG(b)" "BLOCKED(l!)" "PAUSED(h!)" "|" "ABORTED(o)" "ABANDONED(f)" "SKIPPED(j)" "CANCELED(x)"))
   "Default todo keywords for orgx GTD workflow.")
+
+;;;###autoload
+(defun orgx-validate-todo-keywords (&optional keywords)
+  "Validate unique keyword names and explicit fast-selection keys.
+KEYWORDS defaults to `orgx-todo-keywords' and uses `org-todo-keywords'
+syntax.  Logging markers are not selection keys.  Keywords without
+explicit keys are allowed; automatically assigned keys are not checked.
+Return t on success, or signal `user-error' describing a collision."
+  (interactive)
+  (let (names keys)
+    (save-match-data
+      (seq-do
+       (lambda (sequence)
+         (seq-do
+          (lambda (keyword)
+            (unless (equal keyword "|")
+              (unless (and (stringp keyword)
+                           (string-match
+                            "^\\(.*?\\)\\(?:(\\([^!@/]\\)?.*?)\\)?$"
+                            keyword))
+                (user-error "Invalid TODO keyword: %S" keyword))
+              (let ((name (match-string 1 keyword))
+                    (key (match-string 2 keyword)))
+                (when (member name names)
+                  (user-error "Duplicate TODO keyword: %s" name))
+                (when-let* ((previous (and key (assoc key keys))))
+                  (user-error "Duplicate TODO key %s: %s and %s"
+                              key (cdr previous) name))
+                (push name names)
+                (when key (push (cons key name) keys)))))
+          (cdr sequence)))
+       (or keywords orgx-todo-keywords)))
+    (when (called-interactively-p 'interactive)
+      (message "TODO keywords valid: %d names, %d explicit keys"
+               (length names) (length keys)))
+    t))
 
 (defun orgx--default-todo-faces ()
   "Generate default keyword faces for orgx workflow."
@@ -938,10 +973,8 @@ Activates `orgx-command-map' under \\`C-c o'."
         (yellow-warmer (orgx-color 'yellow-warmer "gold"))
         (indigo (orgx-color 'indigo "indigo"))
         (blue (orgx-color 'blue "blue"))
-        (cyan-warmer (orgx-color 'cyan-warmer "dark cyan"))
         (rust (orgx-color 'rust "dark orange"))
-        (magenta (orgx-color 'magenta "magenta"))
-        (blue-warmer (orgx-color 'blue-warmer "deep sky blue")))
+        (magenta (orgx-color 'magenta "magenta")))
     `(("TODO" . (:foreground ,red :weight bold))
       ("DONE" . (:foreground ,dim))
       ("QUESTION" . (:foreground ,cyan :weight bold))
@@ -954,15 +987,15 @@ Activates `orgx-command-map' under \\`C-c o'."
       ("DISMISSED" . (:foreground ,dim))
       ("BACKLOG" . (:foreground ,indigo :weight bold))
       ("INPROGRESS" . (:foreground ,blue :weight bold))
-      ("SCHEDULED" . (:foreground ,cyan-warmer :weight bold))
+      ("COMPLETE" . (:foreground ,dim))
       ("GONEAWAY" . (:foreground ,dim))
       ("INCOMPLETE" . (:foreground ,dim))
       ("BLOCKED" . (:foreground ,rust :weight bold))
       ("PAUSED" . (:foreground ,magenta :weight bold))
+      ("ABORTED" . (:foreground ,dim))
       ("SKIPPED" . (:foreground ,dim))
       ("CANCELED" . (:foreground ,dim))
-      ("ABANDONED" . (:foreground ,dim))
-      ("PROJECT" . (:foreground ,blue-warmer :weight bold)))))
+      ("ABANDONED" . (:foreground ,dim)))))
 
 ;;;###autoload
 (defun orgx-refresh-todo-faces ()

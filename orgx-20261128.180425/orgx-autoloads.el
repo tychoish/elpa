@@ -104,6 +104,14 @@ disabled.
 (fn &optional ARG)" t)
 (autoload 'orgx-agenda-minor-mode-turn-on "orgx"
 "Enable `orgx-agenda-minor-mode' in the current buffer.")
+(autoload 'orgx-validate-todo-keywords "orgx"
+"Validate unique keyword names and explicit fast-selection keys.
+KEYWORDS defaults to `orgx-todo-keywords' and uses `org-todo-keywords'
+syntax.  Logging markers are not selection keys.  Keywords without
+explicit keys are allowed; automatically assigned keys are not checked.
+Return t on success, or signal `user-error' describing a collision.
+
+(fn &optional KEYWORDS)" t)
 (autoload 'orgx-refresh-todo-faces "orgx"
 "Refresh `org-todo-keyword-faces' from active theme palette." t)
 (autoload 'orgx-setup "orgx"
@@ -448,7 +456,6 @@ Return the list of files updated.
 
 (fn DIR)" t)
 (register-definition-prefixes "orgx-toc" '("orgx-toc--has-toc-p"))
-
 
 ;;; End of scraped data
 
