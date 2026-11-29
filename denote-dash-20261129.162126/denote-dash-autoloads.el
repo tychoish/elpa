@@ -13,6 +13,8 @@
 
 (autoload 'denote-dash "denote-dash"
 "Open or switch to the *denote-dash* buffer." t)
+(autoload 'denote-dash-todo-files "denote-dash"
+"Open a `denote-dash' buffer listing notes with active TODOs by file name." t)
 (autoload 'denote-dash-close-all-notes "denote-dash"
 "Close every open Denote note buffer, prompting to save modified ones.
 For a modified buffer whose file no longer exists on disk — for example
@@ -179,7 +181,6 @@ disabled.
 
 (fn &optional ARG)" t)
 (register-definition-prefixes "denote-dash" '("denote-dash-"))
-
 
 ;;; End of scraped data
 

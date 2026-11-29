@@ -33,6 +33,7 @@
 (declare-function orgx-agenda-redo-all "orgx")
 (declare-function orgx-agenda-untagged-in-file "orgx")
 (declare-function orgx-agenda-for-file "orgx")
+(declare-function orgx-denote-agenda-todo-files "orgx-denote")
 (declare-function org-agenda "org-agenda")
 (declare-function org-agenda-kill-all-agenda-buffers "org-agenda")
 (declare-function org-capture "org-capture")
@@ -57,6 +58,7 @@
 (autoload 'orgx-agenda-files-open "orgx" nil t)
 (autoload 'orgx-agenda-files-reload "orgx" nil t)
 (autoload 'orgx-agenda-redo-all "orgx" nil t)
+(autoload 'orgx-denote-agenda-todo-files "orgx-denote" nil t)
 (autoload 'org-agenda-kill-all-agenda-buffers "org-agenda" nil t)
 (autoload 'org-refile "org-refile" nil t)
 (autoload 'orgx-capture-shell-transient "orgx-capture-shell" nil t)
@@ -131,6 +133,7 @@
   :name "org-agenda"
   :doc "Agenda commands under C-c o a (orgx-mode)."
   "a" #'orgx-agenda-view
+  "f" #'orgx-denote-agenda-todo-files
   "o" #'orgx-agenda-files-open
   "r" #'orgx-agenda-files-reload
   "l" #'org-agenda

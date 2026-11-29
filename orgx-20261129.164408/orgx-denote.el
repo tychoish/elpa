@@ -37,10 +37,19 @@
 (declare-function orgx-skip-unless-open-question "orgx")
 (declare-function gen-mapc-async "gen")
 (declare-function hitl-plan-restricted-p "hitl-plan")
+(declare-function org-agenda-prepare "org-agenda")
+(declare-function org-agenda-finalize "org-agenda")
+(declare-function org-agenda-fit-window-to-buffer "org-agenda")
+(declare-function org-get-agenda-file-buffer "org-agenda")
 
 (defvar org-agenda-custom-commands)
+(defvar org-agenda-overriding-header)
+(defvar org-agenda-redo-command)
+(defvar org-agenda-multi)
+(defvar org-agenda-buffer-name)
 (defvar denote-last-path)
 (defvar org-done-keywords)
+(defvar org-not-done-keywords)
 (defvar org-todo-keywords-1)
 (defvar org-capture-templates)
 (defvar org-state)
@@ -384,10 +393,119 @@ immediately."
          (org-tags-view t "+TODO=\"DONE\"|+TODO=\"CANCELLED\"")))
      :label "completed-plans")))
 
+(defun orgx-denote--file-active-todos (file)
+  "Return active TODO summary plist for FILE, or nil if it has none.
+Returned plist has keys :file, :name, :title, :signature, :marker,
+:count, and :states.  MARKER points to the first active TODO heading."
+  (when (and (stringp file)
+             (string-suffix-p ".org" file)
+             (file-readable-p file))
+    (when-let* ((buf (org-get-agenda-file-buffer file)))
+      (with-current-buffer buf
+        (org-with-wide-buffer
+         (let ((not-done (or org-not-done-keywords
+                             (seq-remove (lambda (kw) (member kw org-done-keywords))
+                                         org-todo-keywords-1)))
+               (first-pos nil)
+               (count 0)
+               (states nil))
+           (org-map-entries
+            (lambda ()
+              (when-let* ((state (org-get-todo-state)))
+                (when (member state not-done)
+                  (unless first-pos
+                    (setq first-pos (point-marker)))
+                  (cl-incf count)
+                  (unless (member state states)
+                    (push state states))))))
+           (when (> count 0)
+             (list :file file
+                   :name (file-name-nondirectory file)
+                   :title (or (car (alist-get "TITLE"
+                                              (org-collect-keywords '("TITLE"))
+                                              nil nil #'string-equal))
+                              (file-name-base file))
+                   :signature (and (fboundp 'denote-retrieve-filename-signature)
+                                   (denote-retrieve-filename-signature file))
+                   :marker first-pos
+                   :count count
+                   :states (nreverse states)))))))))
+
+;;;###autoload
+(defun orgx-denote-agenda-todo-files-view (&optional match)
+  "Render an `org-agenda' view listing files with active TODOs by file name.
+Scans `org-agenda-files' and inserts one line per file that has at
+least one non-done TODO heading, sorted by file name.  MATCH is
+accepted for compatibility with `org-agenda-custom-commands' and ignored."
+  (org-agenda-prepare "Denote Todo Files")
+  (let* ((files (org-agenda-files nil 'ifmode))
+         (entries (sort (seq-keep #'orgx-denote--file-active-todos files)
+                        (lambda (a b)
+                          (string< (plist-get a :name)
+                                   (plist-get b :name)))))
+         (default-header (propertize "Files with active TODOs\n"
+                                     'face 'org-agenda-structure)))
+    (let ((inhibit-read-only t))
+      (org-agenda--insert-overriding-header default-header)
+      (dolist (entry entries)
+        (let* ((file (plist-get entry :file))
+               (name (plist-get entry :name))
+               (title (plist-get entry :title))
+               (marker (plist-get entry :marker))
+               (count (plist-get entry :count))
+               (states (string-join (plist-get entry :states) ", "))
+               (summary (format "(%d: %s)" count states))
+               (line (concat "  " name "  "
+                             (propertize summary 'face 'org-todo)
+                             "\n")))
+          (add-text-properties
+           0 (length line)
+           (list 'org-marker marker
+                 'org-hd-marker marker
+                 'org-category file
+                 'type "todo"
+                 'priority 0
+                 'mouse-face 'highlight
+                 'help-echo (format "%s - %s %s" file title summary))
+           line)
+          (insert line)))
+      (setq org-agenda-redo-command
+            `(orgx-denote-agenda-todo-files-view ,match))
+      (add-text-properties (point-min) (point-max)
+                           `(org-redo-cmd ,org-agenda-redo-command))))
+  (unless org-agenda-multi
+    (goto-char (point-min))
+    (org-agenda-fit-window-to-buffer)
+    (org-agenda-finalize)))
+
+;;;###autoload
+(defun orgx-denote-agenda-todo-files (&optional arg)
+  "Show an agenda list of files with active TODOs sorted by file name.
+By default scans active Denote files via `orgx-denote-composite-files'.
+With prefix ARG, scans `org-agenda-files' instead."
+  (interactive "P")
+  (let* ((files (if arg
+                    (org-agenda-files)
+                  (orgx-denote-composite-files)))
+         (lprops `((org-agenda-files ',files))))
+    (orgx-denote-warm-buffers-and-run
+     files
+     (lambda ()
+       (let ((org-agenda-files files))
+         (orgx-denote-agenda-todo-files-view))
+       (when-let* ((buf (get-buffer org-agenda-buffer-name)))
+         (with-current-buffer buf
+           (let ((inhibit-read-only t))
+             (add-text-properties (point-min) (point-max)
+                                  `(org-lprops ,lprops))))))
+     :label "todo-files")))
+
 (defconst orgx-denote-agenda-commands
   `(("d" . "denote database files")
     ("da" "Denote Agenda" todo ""
      ,(orgx-denote-agenda-settings "Denote Agenda: All"))
+    ("df" "Denote Files with Active TODOs" orgx-denote-agenda-todo-files-view ""
+     ,(orgx-denote-agenda-settings "Denote Files with Active TODOs" '(orgx-denote-composite-files)))
     ("dt" "Denote Agenda Tasks (without agent or questions)"
      ((tags-todo "-agent-question-TODO=\"QUESTION\""
                  ((org-agenda-overriding-header "Denote Agenda"))))

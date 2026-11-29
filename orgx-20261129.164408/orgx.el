@@ -73,6 +73,7 @@
 (declare-function orgx-denote-agenda-questions "orgx-denote")
 (declare-function orgx-denote-agenda-composite "orgx-denote")
 (declare-function orgx-denote-agenda-completed-plans "orgx-denote")
+(declare-function orgx-denote-agenda-todo-files "orgx-denote")
 (declare-function orgx-bulk-todo-state "orgx-bulk")
 (declare-function orgx-bulk-done "orgx-bulk")
 (declare-function orgx-bulk-cancel "orgx-bulk")
@@ -913,7 +914,6 @@ Activates `orgx-command-map' under \\`C-c o'."
   "Enable `orgx-agenda-minor-mode' in the current buffer."
   (orgx-agenda-minor-mode 1))
 
-
 (defun orgx-color (name &optional fallback)
   "Resolve theme color for NAME, falling back to FALLBACK."
   (if (fboundp 'modus-themes-get-color-value)
@@ -921,19 +921,19 @@ Activates `orgx-command-map' under \\`C-c o'."
     fallback))
 
 (defvar orgx-todo-keywords
-  '((sequence "TODO(t)" "|" "DONE(d!)")
-    (sequence "QUESTION(q)" "|" "ANSWERED(a@)" "IGNORED(u)")
-    (sequence "INPROGRESS(n!)" "|" "COMPLETE(c!)" "GONEAWAY(g!)" "INCOMPLETE(i!)")
-    (sequence "CONSIDER(s)" "MUST(m)" "|" "ACKNOWLEDGED(k!)" "REJECTED(r@)" "DISMISSED(p!)")
-    (sequence "BACKLOG(b)" "BLOCKED(l!)" "PAUSED(h!)" "|" "ABORTED(o)" "ABANDONED(f)" "SKIPPED(j)" "CANCELED(x)"))
+  '((sequence "TODO(t)" "INPROGRESS(n!)" "BLOCKED(b!)" "HOLD(h!)" "|"
+              "DONE(d!)" "INCOMPLETE(i@!)" "ABANDONED(f!)" "SKIPPED(s!)" "IGNORED(g!)" "CANCELED(x!)")
+    (sequence "QUESTION(q)" "CONSIDER(c)" "MUST(m)" "|"
+              "ANSWERED(a@!)" "ACKNOWLEDGED(k!)" "IGNORED(g!)" "REJECTED(r!@)" "DISMISSED(p!)"))
   "Default todo keywords for orgx GTD workflow.")
 
 ;;;###autoload
 (defun orgx-validate-todo-keywords (&optional keywords)
-  "Validate unique keyword names and explicit fast-selection keys.
+  "Validate that explicit fast-selection keys identify distinct keywords.
 KEYWORDS defaults to `orgx-todo-keywords' and uses `org-todo-keywords'
 syntax.  Logging markers are not selection keys.  Keywords without
 explicit keys are allowed; automatically assigned keys are not checked.
+Keywords may recur across sequences, including with the same explicit key.
 Return t on success, or signal `user-error' describing a collision."
   (interactive)
   (let (names keys)
@@ -950,13 +950,12 @@ Return t on success, or signal `user-error' describing a collision."
                 (user-error "Invalid TODO keyword: %S" keyword))
               (let ((name (match-string 1 keyword))
                     (key (match-string 2 keyword)))
-                (when (member name names)
-                  (user-error "Duplicate TODO keyword: %s" name))
                 (when-let* ((previous (and key (assoc key keys))))
-                  (user-error "Duplicate TODO key %s: %s and %s"
-                              key (cdr previous) name))
-                (push name names)
-                (when key (push (cons key name) keys)))))
+                  (unless (equal (cdr previous) name)
+                    (user-error "Duplicate TODO key %s: %s and %s"
+                                key (cdr previous) name)))
+                (cl-pushnew name names :test #'equal)
+                (when key (cl-pushnew (cons key name) keys :test #'equal)))))
           (cdr sequence)))
        (or keywords orgx-todo-keywords)))
     (when (called-interactively-p 'interactive)
@@ -971,31 +970,25 @@ Return t on success, or signal `user-error' describing a collision."
         (cyan (orgx-color 'cyan "cyan"))
         (yellow (orgx-color 'yellow "yellow"))
         (yellow-warmer (orgx-color 'yellow-warmer "gold"))
-        (indigo (orgx-color 'indigo "indigo"))
         (blue (orgx-color 'blue "blue"))
-        (rust (orgx-color 'rust "dark orange"))
-        (magenta (orgx-color 'magenta "magenta")))
+        (rust (orgx-color 'rust "dark orange")))
     `(("TODO" . (:foreground ,red :weight bold))
+      ("INPROGRESS" . (:foreground ,blue :weight bold))
+      ("BLOCKED" . (:foreground ,rust :weight bold))
+      ("HOLD" . (:foreground ,dim))
       ("DONE" . (:foreground ,dim))
+      ("INCOMPLETE" . (:foreground ,dim))
+      ("ABANDONED" . (:foreground ,dim))
+      ("SKIPPED" . (:foreground ,dim))
+      ("IGNORED" . (:foreground ,dim))
+      ("CANCELED" . (:foreground ,dim))
       ("QUESTION" . (:foreground ,cyan :weight bold))
-      ("ANSWERED" . (:foreground ,dim))
       ("CONSIDER" . (:foreground ,yellow :weight bold))
       ("MUST" . (:foreground ,yellow-warmer :weight bold))
+      ("ANSWERED" . (:foreground ,dim))
       ("ACKNOWLEDGED" . (:foreground ,dim))
-      ("IGNORED" . (:foreground ,dim))
       ("REJECTED" . (:foreground ,dim))
-      ("DISMISSED" . (:foreground ,dim))
-      ("BACKLOG" . (:foreground ,indigo :weight bold))
-      ("INPROGRESS" . (:foreground ,blue :weight bold))
-      ("COMPLETE" . (:foreground ,dim))
-      ("GONEAWAY" . (:foreground ,dim))
-      ("INCOMPLETE" . (:foreground ,dim))
-      ("BLOCKED" . (:foreground ,rust :weight bold))
-      ("PAUSED" . (:foreground ,magenta :weight bold))
-      ("ABORTED" . (:foreground ,dim))
-      ("SKIPPED" . (:foreground ,dim))
-      ("CANCELED" . (:foreground ,dim))
-      ("ABANDONED" . (:foreground ,dim)))))
+      ("DISMISSED" . (:foreground ,dim)))))
 
 ;;;###autoload
 (defun orgx-refresh-todo-faces ()

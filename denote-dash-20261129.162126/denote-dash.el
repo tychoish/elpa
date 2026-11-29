@@ -91,6 +91,7 @@
 (defvar org-heading-regexp)
 (defvar org-agenda-files)
 (defvar org-not-done-keywords)
+(defvar org-todo-keywords)
 ;;; Declarations for optional extensions
 
 (declare-function denote-tree-lint-sequences "denote-tree")
@@ -138,11 +139,12 @@ filter language: strings, (or ...), (and ...), (not ...)."
 
 (defcustom denote-dash-initial-columns '(sequence title id keywords)
   "Columns shown when the *denote-dash* buffer is first created.
-Valid symbols: fold, sequence, title, keywords, modified, id, directory,
-git, review, reviewdate."
-  :type '(repeat (choice (const fold) (const sequence) (const title)
-                         (const keywords) (const modified) (const id)
-                         (const directory) (const git) (const review) (const reviewdate)))
+Valid symbols: fold, sequence, todo, filename, title, keywords, modified,
+id, directory, git, review, reviewdate."
+  :type '(repeat (choice (const fold) (const sequence) (const todo)
+                         (const filename) (const title) (const keywords)
+                         (const modified) (const id) (const directory)
+                         (const git) (const review) (const reviewdate)))
   :group 'denote-dash)
 
 (defcustom denote-dash-title-source 'front-matter
@@ -275,8 +277,12 @@ Independent of `denote-dash--current-filter' (keywords/expression) and
 with AND in `denote-dash--file-visible-p'. nil shows all notes regardless
 of content.")
 
+(defvar-local denote-dash--todo-filter nil
+  "When non-nil, restrict displayed notes to those with active TODOs.
+May be t to match any active TODO keyword, or a list of keyword strings.")
+
 (defvar denote-dash-column-order
-  '(sequence fold title id keywords directory modified git review reviewdate)
+  '(sequence fold todo filename title id keywords directory modified git review reviewdate)
   "Canonical display order for columns; determines left-to-right position.")
 
 (defvar denote-dash--persisted-columns nil
@@ -308,7 +314,8 @@ Absent entries default to `subtree'.  States: `folded', `children', `subtree'.")
   visible-columns
   sort-column
   sort-direction
-  column-widths)
+  column-widths
+  todo-filter)
 
 (defvar denote-dash-saved-views nil
   "List of `denote-dash-view' structures representing saved filter views.
@@ -512,8 +519,8 @@ content filter active, not on every keystroke."
 
 (defun denote-dash--file-visible-p (file all-seq-ids)
   "Return non-nil if FILE should appear given current filter and fold state.
-Evaluates current filter, directory, grep filter, and fold state against
-FILE and ALL-SEQ-IDS."
+Evaluates current filter, directory, grep filter, TODO filter, and fold
+state against FILE and ALL-SEQ-IDS."
   (let ((seq-id (denote-retrieve-filename-signature file)))
     (and (denote-dash--matches-p (denote-extract-keywords-from-path file)
                                  denote-dash--current-filter)
@@ -523,6 +530,9 @@ FILE and ALL-SEQ-IDS."
              (string-prefix-p (expand-file-name denote-dash--active-directory) file))
          (or (null denote-dash--grep-filter)
              (denote-dash--file-grep-matches-p file denote-dash--grep-filter))
+         (or (null denote-dash--todo-filter)
+             (denote-dash--note-todo-status
+              file (when (listp denote-dash--todo-filter) denote-dash--todo-filter)))
          (or denote-dash--show-non-sequence seq-id)
          (denote-dash--fold-visible-p seq-id all-seq-ids))))
 
@@ -537,6 +547,11 @@ FILE and ALL-SEQ-IDS."
   (pcase col
     ('fold        (denote-dash--fold-indicator seq-id))
     ('sequence    (or seq-id ""))
+    ('todo        (or (denote-dash--note-todo-status
+                       file (when (listp denote-dash--todo-filter)
+                              denote-dash--todo-filter))
+                      ""))
+    ('filename    (file-name-nondirectory file))
     ('title       (denote-dash--entry-title file))
     ('keywords    (string-join (denote-extract-keywords-from-path file) " "))
     ('modified    (format-time-string "%Y-%m-%d"
@@ -581,6 +596,8 @@ FILE and ALL-SEQ-IDS."
     (or (alist-get col denote-dash--column-widths)
       (pcase col
         ('fold      1)
+        ('todo      12)
+        ('filename  40)
         ('title     44)
         ('keywords  25)
         ('modified  10)
@@ -625,6 +642,8 @@ in both ascending and descending order."
                           (pcase col
                             ('fold      (list "" (denote-dash--column-width 'fold) nil))
                             ('sequence  (list "Seq" (denote-dash--column-width 'sequence) #'denote-dash--sequence-sort-predicate))
+                            ('todo      (list "TODO" (denote-dash--column-width 'todo) t))
+                            ('filename  (list "Filename" (denote-dash--column-width 'filename) t))
                             ('title     (list "Title" (denote-dash--column-width 'title) t))
                             ('keywords  (list "Keywords" (denote-dash--column-width 'keywords) t))
                             ('modified  (list "Modified" (denote-dash--column-width 'modified) t))
@@ -706,6 +725,7 @@ in both ascending and descending order."
 (keymap-set denote-dash-mode-map "C-c C-r" #'denote-tree-repack-children)
 (keymap-set denote-dash-mode-map "v" #'denote-dash-schedule-review-at-point)
 (keymap-set denote-dash-mode-map "x" #'denote-dash-capture-open-items)
+(keymap-set denote-dash-mode-map "T" #'denote-dash-toggle-todo-filter)
 (keymap-set denote-dash-mode-map "A" #'denote-dash-create-agenda-items)
 (keymap-set denote-dash-mode-map "?" #'denote-dash-dispatch)
 (keymap-set denote-dash-mode-map "q" #'quit-window)
@@ -739,6 +759,23 @@ in both ascending and descending order."
     (pop-to-buffer buf)
     (unless (derived-mode-p 'denote-dash-mode)
       (denote-dash-mode))
+    (denote-dash-refresh)))
+
+;;;###autoload
+(defun denote-dash-todo-files ()
+  "Open a `denote-dash' buffer listing notes with active TODOs by file name."
+  (interactive)
+  (let ((buf (get-buffer-create "*denote-dash: active TODOs*")))
+    (pop-to-buffer buf)
+    (unless (derived-mode-p 'denote-dash-mode)
+      (denote-dash-mode))
+    (setq-local denote-dash--current-filter nil)
+    (setq-local denote-dash--todo-filter t)
+    (setq-local denote-dash--clone-buffer-name "*denote-dash: active TODOs*")
+    (setq-local denote-dash--visible-columns
+                (seq-filter (lambda (c) (member c '(sequence todo filename title keywords)))
+                            denote-dash-column-order))
+    (setq tabulated-list-sort-key '("Filename" . nil))
     (denote-dash-refresh)))
 
 ;;; Buffer management
@@ -1052,6 +1089,7 @@ series they show; everything else is the plain \"*denote-dash*\"."
     (denote-dash--view-buffer-name denote-dash--last-bookmark-name))
    (denote-dash--narrowed-sequences
     (format "*denote-dash: %s*" (denote-dash--sequences-label denote-dash--narrowed-sequences)))
+   (denote-dash--todo-filter "*denote-dash: active TODOs*")
    (t "*denote-dash*")))
 
 (defun denote-dash--sync-buffer-name ()
@@ -1254,13 +1292,31 @@ which prompts for TODO keywords and a target.  Requires orgx."
       (replace-regexp-in-string "[][]" "")
       (string-trim))))
 
+(defun denote-dash--active-todo-keywords ()
+  "Return list of active (non-done) Org TODO keywords."
+  (or (and (boundp 'org-not-done-keywords) org-not-done-keywords)
+      (let ((from-org
+             (when (boundp 'org-todo-keywords)
+               (seq-mapcat
+                (lambda (seq-def)
+                  (let* ((items (if (symbolp (car seq-def))
+                                    (cdr seq-def)
+                                  seq-def))
+                         (bar-pos (seq-position items "|"))
+                         (raw (if bar-pos
+                                  (seq-take items bar-pos)
+                                (butlast items))))
+                    (seq-map (lambda (item)
+                               (replace-regexp-in-string "(.*)" "" item))
+                             raw)))
+                org-todo-keywords))))
+        (delete-dups (append from-org '("TODO" "INPROGRESS" "WAIT" "HOLD"))))))
+
 (defun denote-dash--note-todo-status (file &optional keywords)
   "Return the first open TODO keyword found in denote note FILE, or nil.
 KEYWORDS is an optional list of TODO keyword strings to look for."
   (when (and file (string-suffix-p ".org" file) (file-readable-p file))
-    (let* ((kws (or keywords
-                    (and (boundp 'org-not-done-keywords) org-not-done-keywords)
-                    '("TODO" "INPROGRESS" "WAIT" "HOLD")))
+    (let* ((kws (or keywords (denote-dash--active-todo-keywords)))
            (re (format "^\\*+[ \t]+%s[ \t]" (regexp-opt kws t))))
       (with-temp-buffer
         (insert-file-contents file)
@@ -1676,6 +1732,29 @@ combines with both via AND. Empty input clears the content filter."
   (setq denote-dash--grep-filter nil)
   (denote-dash-refresh))
 
+(defun denote-dash-toggle-todo-filter (&optional arg)
+  "Toggle filtering notes to those with active TODO headings.
+With prefix ARG, prompt for specific TODO keywords to match."
+  (interactive "P")
+  (setq denote-dash--todo-filter
+        (cond
+         (arg
+          (let ((chosen (seq-remove #'string-empty-p
+                                    (completing-read-multiple
+                                     "Filter TODO keywords (empty to clear): "
+                                     (denote-dash--active-todo-keywords)
+                                     nil t))))
+            (when chosen chosen)))
+         (denote-dash--todo-filter nil)
+         (t t)))
+  (message "TODO filter: %s"
+           (cond
+            ((listp denote-dash--todo-filter)
+             (string-join denote-dash--todo-filter ", "))
+            (denote-dash--todo-filter "active TODOs")
+            (t "cleared")))
+  (denote-dash-refresh))
+
 ;;; Sequence narrowing
 
 (defun denote-dash-narrow-to-sequence ()
@@ -1717,6 +1796,7 @@ combines with both via AND. Empty input clears the content filter."
     ("expression: shortcut"      denote-dash-filter-shortcut         "apply a named preset from `denote-dash-filter-shortcuts'")
     ("content: grep"             denote-dash-filter-grep             "restrict to notes whose content matches a regexp")
     ("content: clear grep"       denote-dash-clear-grep-filter       "clear the content (grep) filter")
+    ("todo: toggle active TODOs" denote-dash-toggle-todo-filter      "restrict to notes with active TODO headings")
     ("directory: cycle"          denote-dash-cycle-directory         "cycle through configured Denote directories"))
   "Actions for `denote-dash-filter-menu', as (NAME FN DESCRIPTION).
 Grouped by independent filter dimension — sequence prefix, tags/keywords,
@@ -1837,6 +1917,8 @@ this only adds a discoverable `/' in front of them."
   (when (and (fboundp 'denote-dash-view-column-widths)
              (denote-dash-view-column-widths view))
     (setq-local denote-dash--column-widths (copy-sequence (denote-dash-view-column-widths view))))
+  (setq-local denote-dash--todo-filter
+              (ignore-errors (copy-sequence (denote-dash-view-todo-filter view))))
   (setq-local denote-dash--keyword-toggles nil)
   (setq-local denote-dash--last-bookmark-name (denote-dash-view-name view))
   (denote-dash-refresh))
@@ -1872,7 +1954,8 @@ If NAME matches an existing view, confirms before overwriting."
                 :visible-columns (copy-sequence denote-dash--visible-columns)
                 :sort-column sort-col
                 :sort-direction sort-dir
-                :column-widths (copy-sequence denote-dash--column-widths))))
+                :column-widths (copy-sequence denote-dash--column-widths)
+                :todo-filter (copy-sequence denote-dash--todo-filter))))
     (setq denote-dash-saved-views
           (cons view (seq-remove (lambda (v) (equal (denote-dash-view-name v) name))
                                   denote-dash-saved-views)))
@@ -1883,10 +1966,13 @@ If NAME matches an existing view, confirms before overwriting."
   "Annotation function for `denote-dash-bookmark-jump' minibuffer completion."
   (when-let* ((view (seq-find (lambda (v) (equal (denote-dash-view-name v) name))
                               denote-dash-saved-views)))
-    (format "  [filter: %s, narrow: %s, dir: %s]"
+    (format "  [filter: %s, narrow: %s, dir: %s%s]"
             (or (denote-dash-view-filter view) "all")
             (or (mapconcat #'identity (denote-dash-view-narrowed-sequences view) ",") "all")
-            (or (denote-dash-view-active-directory view) "all"))))
+            (or (denote-dash-view-active-directory view) "all")
+            (if-let* ((tf (ignore-errors (denote-dash-view-todo-filter view))))
+                (format ", todo: %s" tf)
+              ""))))
 
 ;;;###autoload
 (defun denote-dash-open-view (&optional name)
@@ -1926,7 +2012,8 @@ The clone is not saved as a bookmark.  It can be saved separately with
     (user-error "View name cannot be empty"))
   (let* ((variables '(denote-dash--current-filter denote-dash--narrowed-sequences
                       denote-dash--keyword-toggles denote-dash--active-directory
-                      denote-dash--grep-filter denote-dash--show-non-sequence
+                      denote-dash--grep-filter denote-dash--todo-filter
+                      denote-dash--show-non-sequence
                       denote-dash--visible-columns denote-dash--column-widths
                       denote-dash--fold-state denote-dash--global-cycle-depth
                       denote-dash--marked-files tabulated-list-sort-key))
@@ -2041,6 +2128,14 @@ named `*denote-dash: NAME*'."
 (defun denote-dash-toggle-fold-column ()
   "Toggle the fold indicator column."
   (interactive) (denote-dash--toggle-column 'fold))
+
+(defun denote-dash-toggle-todo-column ()
+  "Toggle the active TODO status column."
+  (interactive) (denote-dash--toggle-column 'todo))
+
+(defun denote-dash-toggle-filename-column ()
+  "Toggle the filename column."
+  (interactive) (denote-dash--toggle-column 'filename))
 
 (defun denote-dash-toggle-title-column ()
   "Toggle the title column."
@@ -2618,6 +2713,8 @@ When FORCE is non-nil, re-initialize even if already initialized."
       [["Columns"
         ("s" "sequence"  denote-dash-toggle-sequence-column)
         ("f" "fold"      denote-dash-toggle-fold-column)
+        ("T" "todo"      denote-dash-toggle-todo-column)
+        ("n" "filename"  denote-dash-toggle-filename-column)
         ("t" "title"     denote-dash-toggle-title-column)
         ("k" "keywords"  denote-dash-toggle-keywords-column)
         ("m" "modified"  denote-dash-toggle-modified-column)
@@ -2709,6 +2806,7 @@ When FORCE is non-nil, re-initialize even if already initialized."
   [["View"
     ("vv" "note list (dash)"   denote-dash
      :inapt-if-derived denote-dash-mode)
+    ("va" "active TODO notes"  denote-dash-todo-files)
     ("vo" "open view buffer"   denote-dash-open-view)
     ("vh" "sequence hierarchy" denote-sequence-view-hierarchy
      :inapt-if-derived denote-sequence-hierarchy-mode)
@@ -2726,6 +2824,7 @@ When FORCE is non-nil, re-initialize even if already initialized."
    ["Dash" :if-derived denote-dash-mode
     ("c" "toggle columns…"     denote-dash-column-transient)
     ("fm" "filter menu"        denote-dash-filter-menu)
+    ("ft" "toggle TODO filter" denote-dash-toggle-todo-filter)
     ("fc" "clear grep filter"  denote-dash-clear-grep-filter)
     ("ws" "narrow to seq(s)"   denote-dash-narrow-to-sequence)
     ("wt" "toggle seq"         denote-dash-toggle-sequence-narrow)
@@ -2810,6 +2909,7 @@ Ignores any hook arguments."
 
 (defvar-keymap denote-dash-org-map
   :doc "Keymap for Denote Org-mode integration commands."
+  "t" #'denote-dash-todo-files
   "l" #'denote-org-link-to-heading
   "b" #'denote-org-backlinks-for-heading
   "x" #'denote-org-extract-org-subtree
