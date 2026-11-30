@@ -1,0 +1,86 @@
+#+TITLE: mailx Documentation
+
+* Task Guides
+:PROPERTIES:
+:CUSTOM_ID: task-guides
+:END:
+
+- [[file:setup.org][Set up accounts and classification options]].
+- [[file:concepts.org][Understand attention tiers, tags, proposals and plans]].
+- [[file:classification.org][Classify mail and maintain routing rules]].
+- [[file:review.org][Review proposals, save rules and apply accepted changes]].
+- [[file:attention.org][Navigate attention tiers and use the mu4e menus]].
+- [[file:bulk.org][Stage and approve bulk triage]].
+
+* Complete Manual
+:PROPERTIES:
+:CUSTOM_ID: complete-manual
+:END:
+
+Read [[file:mailx.org][the complete manual]] here or in Emacs with ~C-h i d m mailx RET~
+after installing the Info manual.  The transient menus also link to its nodes.
+
+The guides are generated from the manual's chapters and committed for GitHub
+readers.  Edit [[file:mailx.org][mailx.org]], then regenerate the guides with
+~org-docsgen-export-guides~, as shown below.  Each exported chapter declares
+its filename with an ~EXPORT_FILE_NAME~ property.
+The manual stays self-contained so package builders need only that source file.
+
+* Building and Installing
+:PROPERTIES:
+:CUSTOM_ID: building
+:END:
+
+Install Emacs 29.1 or later, ~org-docsgen~, and GNU Texinfo (~makeinfo~ and
+~install-info~).
+On Debian and Ubuntu the documentation tools are provided by ~texinfo~ and
+~install-info~.
+
+Evaluate the following block from the repository root, or adjust the paths
+for your checkout:
+
+#+begin_src emacs-lisp :results silent :exports code
+(require 'org-docsgen-export)
+(let ((root (locate-dominating-file default-directory "mailx.el")))
+  (org-docsgen-export-guides (expand-file-name "docs/mailx.org" root))
+  (org-docsgen-export-info (expand-file-name "docs/mailx.org" root)
+                          (expand-file-name "dist/" root)))
+#+end_src
+
+These commands regenerate the six GitHub guides and create ~dist/mailx.texi~,
+~dist/mailx.info~ and ~dist/dir~.  Generated guides stay committed so GitHub can
+render them; Info and Texinfo build outputs are ignored by Git.
+Pass a non-nil second argument to ~org-docsgen-export-guides~ to check
+freshness without writing files.  Both functions are provided by the shared
+~org-docsgen~ package.
+
+For a local preview, evaluate this in Emacs from the checkout:
+
+#+begin_src emacs-lisp
+(info (expand-file-name "dist/mailx.info" "/path/to/mailx/"))
+#+end_src
+
+To install the manual under your home directory:
+
+#+begin_src sh
+install -d "$HOME/.local/share/info"
+install -m 644 dist/mailx.info "$HOME/.local/share/info/mailx.info"
+install-info "$HOME/.local/share/info/mailx.info" "$HOME/.local/share/info/dir"
+#+end_src
+
+Add that directory to your Emacs configuration:
+
+#+begin_src emacs-lisp
+(add-to-list 'Info-directory-list (expand-file-name "~/.local/share/info"))
+#+end_src
+
+Then use ~C-h i d m mailx RET~, or press ~?~ in a mailx transient menu.
+
+ELPAish's ~:info-files "docs/mailx.org"~ recipe exports the same self-contained
+manual and bundles its Info files for package installation.  It does not need
+to export the generated GitHub guides.
+
+CI uses ~tychoish/elisp-ci/docs@main~ to check guides without overwriting
+them and build Info on both supported Emacs versions.  It uploads the manual
+and ~dir~ index as workflow artifacts.  The ERT suite verifies that the manual
+exports and that every Info node referenced by the transient menus exists.
