@@ -1,4 +1,4 @@
-This is mailx.info, produced by makeinfo version 7.1.1 from mailx.texi.
+This is mailx.info, produced by makeinfo version 7.3 from mailx.texi.
 
 INFO-DIR-SECTION Emacs
 START-INFO-DIR-ENTRY
@@ -61,7 +61,6 @@ Setup
 
 * Options Worth Knowing::
 * Common Tasks::
-
 
 
 File: mailx.info,  Node: Introduction,  Next: Concepts,  Prev: Top,  Up: Top
@@ -165,8 +164,8 @@ File: mailx.info,  Node: What a Rule Is,  Next: Correspondents,  Prev: Unclassif
 A rule is a small declarative description of a kind of message and what
 to do with it: which folder, which tier and which tags.  Rules are
 stored per mail root in ‘tools/mailx-rules.eld’.  The first matching
-rule wins, so keep narrow rules above broad ones.  See *note Rules::
-under Classification.
+rule wins, so keep narrow rules above broad ones.  See *note Rules:
+Rules. under Classification.
 
 
 File: mailx.info,  Node: Correspondents,  Next: Proposals and Sources,  Prev: What a Rule Is,  Up: Concepts
@@ -617,45 +616,45 @@ File: mailx.info,  Node: Common Tasks,  Prev: Options Worth Knowing,  Up: Setup
    • Fix a single message's tier: press ‘X’ and then ‘1’ to ‘5’.
    • Hide the tier column: press ‘X’ and then ‘T’.
 
-
 
 Tag Table:
-Node: Top219
-Node: Introduction1095
-Node: Concepts2134
-Node: Attention Tiers2466
-Node: Tags and X-Label3321
-Node: Unclassified Mail3900
-Node: What a Rule Is4359
-Node: Correspondents4809
-Node: Proposals and Sources5211
-Node: Plans and Exclusive Access5657
-Node: Classification6259
-Node: Stage One6575
-Node: Stages Two and Three7174
-Node: Rules7827
-Node: Common Rule Tasks9452
-Node: Review Buffer10060
-Node: Review States10923
-Node: Review Keys11355
-Node: Review Menu12317
-Node: Choosing Folders and Tags13012
-Node: Saving a Rule from a Line13593
-Node: Applying Accepted Lines14462
-Node: Warnings in the Mode Line15061
-Node: Attention Views and Tiers15673
-Node: Bookmarks and Jumping15943
-Node: Showing the Tier16415
-Node: Changing a Tier16848
-Node: Headers and Message Menus17720
-Node: Bulk Triage18577
-Node: Setup19118
-Node: Options Worth Knowing19862
-Node: Common Tasks20505
+Node: Top217
+Node: Introduction1092
+Node: Concepts2131
+Node: Attention Tiers2463
+Node: Tags and X-Label3318
+Node: Unclassified Mail3897
+Node: What a Rule Is4356
+Node: Correspondents4812
+Node: Proposals and Sources5214
+Node: Plans and Exclusive Access5660
+Node: Classification6262
+Node: Stage One6578
+Node: Stages Two and Three7177
+Node: Rules7830
+Node: Common Rule Tasks9455
+Node: Review Buffer10063
+Node: Review States10926
+Node: Review Keys11358
+Node: Review Menu12320
+Node: Choosing Folders and Tags13015
+Node: Saving a Rule from a Line13596
+Node: Applying Accepted Lines14465
+Node: Warnings in the Mode Line15064
+Node: Attention Views and Tiers15676
+Node: Bookmarks and Jumping15946
+Node: Showing the Tier16418
+Node: Changing a Tier16851
+Node: Headers and Message Menus17723
+Node: Bulk Triage18580
+Node: Setup19121
+Node: Options Worth Knowing19865
+Node: Common Tasks20508
 
 End Tag Table
 
 
 Local Variables:
 coding: utf-8
+Info-documentlanguage: en
 End:

@@ -507,6 +507,7 @@ Logs deregistration and delegates to `sprite-system-sync-idle-timer'.
 
 (fn FN)")
 (register-definition-prefixes "sprite-system" '("sprite-system-"))
+
 
 ;;; End of scraped data
 

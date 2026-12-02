@@ -343,6 +343,7 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'." t)
 (autoload 'mailx-views-teardown "mailx-views"
 "Remove attention bookmarks, tier column, and tier marker.")
 (register-definition-prefixes "mailx-views" '("mailx-views-" "mu4e-"))
+
 
 ;;; End of scraped data
 

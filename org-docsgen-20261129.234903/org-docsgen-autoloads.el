@@ -93,6 +93,7 @@ Package archive builds can continue using ELPAish's :info-files recipe.
 
 (fn FILE OUTPUT-DIRECTORY)" t)
 (register-definition-prefixes "org-docsgen-export" '("org-docsgen-export--"))
+
 
 ;;; End of scraped data
 

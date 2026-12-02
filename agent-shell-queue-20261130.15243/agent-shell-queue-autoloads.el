@@ -685,6 +685,7 @@ disabled.
 Returns nil outside configured `agent-shell' buffers or when cached quota
 data is unavailable.  Reads strictly from `agent-shell-quota--cache'.")
 (register-definition-prefixes "agent-shell-quota" '("agent-shell-quota-"))
+
 
 ;;; End of scraped data
 
