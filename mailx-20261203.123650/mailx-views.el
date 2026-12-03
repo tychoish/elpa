@@ -34,11 +34,11 @@
 (declare-function mu4e-search-rerun "mu4e-search" ())
 (declare-function mu4e-view-refresh "mu4e-view" ())
 
-(defvar mu4e-bookmarks nil)
-(defvar mu4e-header-info-custom nil)
-(defvar mu4e-headers-fields nil)
+(defvar mu4e-bookmarks)
+(defvar mu4e-header-info-custom)
+(defvar mu4e-headers-fields)
 (defvar mu4e-view-fields)
-(defvar mu4e-headers-custom-markers nil)
+(defvar mu4e-headers-custom-markers)
 (defvar mu4e--view-message)
 
 (defgroup mailx-views nil
@@ -230,7 +230,8 @@ If the target already has TIER, clear it; otherwise set it to TIER."
     (and (boundp 'mu4e-view-fields)
          (memq :mailx-tier mu4e-view-fields)))
    (t
-    (assq :mailx-tier mu4e-headers-fields))))
+    (and (boundp 'mu4e-headers-fields)
+         (assq :mailx-tier mu4e-headers-fields)))))
 
 ;;;###autoload
 (defun mailx-views-toggle-tier-display ()
@@ -250,11 +251,12 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'."
                (fboundp 'mu4e-view-refresh))
       (mu4e-view-refresh)))
    (t
-    (setq mu4e-headers-fields
-          (if (assq :mailx-tier mu4e-headers-fields)
-              (seq-remove (lambda (elt) (eq (car elt) :mailx-tier))
-                          mu4e-headers-fields)
-            (cons '(:mailx-tier . 8) mu4e-headers-fields)))
+    (when (boundp 'mu4e-headers-fields)
+      (setq mu4e-headers-fields
+            (if (assq :mailx-tier mu4e-headers-fields)
+                (seq-remove (lambda (elt) (eq (car elt) :mailx-tier))
+                            mu4e-headers-fields)
+              (cons '(:mailx-tier . 8) mu4e-headers-fields))))
     (when (and (derived-mode-p 'mu4e-headers-mode)
                (fboundp 'mu4e-search-rerun))
       (mu4e-search-rerun))))
@@ -279,23 +281,32 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'."
 ;;;###autoload
 (defun mailx-views-setup ()
   "Install attention bookmarks, tier column, and a custom tier marker."
-  (setq mailx-views--saved-bookmarks mu4e-bookmarks)
-  (setq mailx-views--saved-headers-fields mu4e-headers-fields)
-  (setq mailx-views--saved-view-fields (when (boundp 'mu4e-view-fields) mu4e-view-fields))
-  (setq mailx-views--saved-custom-markers mu4e-headers-custom-markers)
-  (setq mailx-views--saved-header-info (alist-get :mailx-tier mu4e-header-info-custom))
+  (setq mailx-views--saved-bookmarks
+        (and (boundp 'mu4e-bookmarks) mu4e-bookmarks))
+  (setq mailx-views--saved-headers-fields
+        (and (boundp 'mu4e-headers-fields) mu4e-headers-fields))
+  (setq mailx-views--saved-view-fields
+        (and (boundp 'mu4e-view-fields) mu4e-view-fields))
+  (setq mailx-views--saved-custom-markers
+        (and (boundp 'mu4e-headers-custom-markers) mu4e-headers-custom-markers))
+  (setq mailx-views--saved-header-info
+        (and (boundp 'mu4e-header-info-custom)
+             (alist-get :mailx-tier mu4e-header-info-custom)))
   (setq mu4e-bookmarks (mailx-views-bookmarks))
-  (setf (alist-get :mailx-tier mu4e-header-info-custom)
-        '(:name "Attention tier" :shortname "Tier" :help "Attention tier"
-          :function mailx-views--tier-column))
-  (unless (assq :mailx-tier mu4e-headers-fields)
+  (when (boundp 'mu4e-header-info-custom)
+    (setf (alist-get :mailx-tier mu4e-header-info-custom)
+          '(:name "Attention tier" :shortname "Tier" :help "Attention tier"
+            :function mailx-views--tier-column)))
+  (when (and (boundp 'mu4e-headers-fields)
+             (not (assq :mailx-tier mu4e-headers-fields)))
     (setq mu4e-headers-fields (cons '(:mailx-tier . 8) mu4e-headers-fields)))
   (when (and (boundp 'mu4e-view-fields) (not (memq :mailx-tier mu4e-view-fields)))
     (setq mu4e-view-fields (append mu4e-view-fields '(:mailx-tier))))
-  (setq mu4e-headers-custom-markers
-        (cons '("Attention tier" mailx-views--matches-tier-p mailx-views-read-tier)
-              (seq-remove (lambda (marker) (equal (car marker) "Attention tier"))
-                          mu4e-headers-custom-markers))))
+  (when (boundp 'mu4e-headers-custom-markers)
+    (setq mu4e-headers-custom-markers
+          (cons '("Attention tier" mailx-views--matches-tier-p mailx-views-read-tier)
+                (seq-remove (lambda (marker) (equal (car marker) "Attention tier"))
+                            mu4e-headers-custom-markers)))))
 
 ;;;###autoload
 (defun mailx-views-teardown ()
@@ -303,21 +314,24 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'."
   (when mailx-views--saved-bookmarks
     (setq mu4e-bookmarks mailx-views--saved-bookmarks)
     (setq mailx-views--saved-bookmarks nil))
-  (if mailx-views--saved-header-info
-      (setf (alist-get :mailx-tier mu4e-header-info-custom) mailx-views--saved-header-info)
-    (setq mu4e-header-info-custom
-          (seq-remove (lambda (elt) (eq (car elt) :mailx-tier)) mu4e-header-info-custom)))
-  (if mailx-views--saved-headers-fields
-      (setq mu4e-headers-fields mailx-views--saved-headers-fields)
-    (setq mu4e-headers-fields
-          (seq-remove (lambda (elt) (eq (car elt) :mailx-tier)) mu4e-headers-fields)))
+  (when (boundp 'mu4e-header-info-custom)
+    (if mailx-views--saved-header-info
+        (setf (alist-get :mailx-tier mu4e-header-info-custom) mailx-views--saved-header-info)
+      (setq mu4e-header-info-custom
+            (seq-remove (lambda (elt) (eq (car elt) :mailx-tier)) mu4e-header-info-custom))))
+  (when (boundp 'mu4e-headers-fields)
+    (if mailx-views--saved-headers-fields
+        (setq mu4e-headers-fields mailx-views--saved-headers-fields)
+      (setq mu4e-headers-fields
+            (seq-remove (lambda (elt) (eq (car elt) :mailx-tier)) mu4e-headers-fields))))
   (when (boundp 'mu4e-view-fields)
     (if mailx-views--saved-view-fields
         (setq mu4e-view-fields mailx-views--saved-view-fields)
       (setq mu4e-view-fields (delq :mailx-tier mu4e-view-fields))))
-  (setq mu4e-headers-custom-markers
-        (seq-remove (lambda (marker) (equal (car marker) "Attention tier"))
-                    mu4e-headers-custom-markers))
+  (when (boundp 'mu4e-headers-custom-markers)
+    (setq mu4e-headers-custom-markers
+          (seq-remove (lambda (marker) (equal (car marker) "Attention tier"))
+                      mu4e-headers-custom-markers)))
   (setq mailx-views--saved-header-info nil
         mailx-views--saved-headers-fields nil
         mailx-views--saved-view-fields nil

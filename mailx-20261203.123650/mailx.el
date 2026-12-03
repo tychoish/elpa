@@ -232,6 +232,19 @@ YEARS defaults to `mailx-compose-complete-years'."
             mailx-frame-home-hooks)
     (remove-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)))
 
+(defun mailx-global--on-after-load (&rest _args)
+  "Apply deferred mailx integrations as `mu4e' and `message' load."
+  (when (featurep 'mu4e)
+    (mailx-global--enable-mu4e))
+  (when (featurep 'mu4e-draft)
+    (mailx-global--enable-mu4e-draft))
+  (when (featurep 'message)
+    (mailx-global--enable-message))
+  (when (and (featurep 'mu4e)
+             (featurep 'mu4e-draft)
+             (featurep 'message))
+    (remove-hook 'after-load-functions #'mailx-global--on-after-load)))
+
 (defun mailx-global--enable-hooks ()
   "Add hooks managed by `mailx-global-mode'."
   (mailx-keys--enable)
@@ -243,6 +256,8 @@ YEARS defaults to `mailx-compose-complete-years'."
     (add-hook hook #'mailx-global--enable-mu4e)
     (add-hook hook #'mailx-global--enable-message))
   (add-hook 'message-mode-hook #'mailx-global--enable-message)
+  (unless (and (featurep 'mu4e) (featurep 'mu4e-draft) (featurep 'message))
+    (add-hook 'after-load-functions #'mailx-global--on-after-load))
   (if (fboundp 'cmdr-frame-record-home-frame)
       (mailx-global--maybe-enable-home-frames)
     (add-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)))
@@ -258,6 +273,7 @@ YEARS defaults to `mailx-compose-complete-years'."
     (remove-hook hook #'mailx-global--enable-mu4e)
     (remove-hook hook #'mailx-global--enable-message))
   (remove-hook 'message-mode-hook #'mailx-global--enable-message)
+  (remove-hook 'after-load-functions #'mailx-global--on-after-load)
   (remove-hook 'after-load-functions #'mailx-global--maybe-enable-home-frames)
   (seq-do (lambda (hook) (remove-hook hook 'cmdr-frame-record-home-frame))
           mailx-frame-home-hooks))

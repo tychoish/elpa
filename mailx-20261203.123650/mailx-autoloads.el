@@ -185,6 +185,8 @@ evaluate the variable `mailx-compose-mode'.
 The mode's hook is called both when the mode is enabled and when it is
 disabled.
 
+\\{mailx-compose-mode-map}
+
 (fn &optional ARG)" t)
 (autoload 'mailx-headers-mode "mailx-keys"
 "Mailx bindings in mu4e headers buffers.
@@ -202,6 +204,8 @@ evaluate the variable `mailx-headers-mode'.
 
 The mode's hook is called both when the mode is enabled and when it is
 disabled.
+
+\\{mailx-headers-mode-map}
 
 (fn &optional ARG)" t)
 (register-definition-prefixes "mailx-keys" '("mailx-"))
@@ -311,7 +315,7 @@ If nil, imports all files matching `filter-*' in DIR.
 The server remains stopped until mu4e is next started.
 
 (fn HOME)")
-(register-definition-prefixes "mailx-server" '("mailx-" "mu4e-"))
+(register-definition-prefixes "mailx-server" '("mailx-"))
 
 
 ;;; Generated autoloads from mailx-views.el
@@ -342,8 +346,7 @@ Supports `mailx-review-mode', `mu4e-headers-mode', and `mu4e-view-mode'." t)
 "Install attention bookmarks, tier column, and a custom tier marker.")
 (autoload 'mailx-views-teardown "mailx-views"
 "Remove attention bookmarks, tier column, and tier marker.")
-(register-definition-prefixes "mailx-views" '("mailx-views-" "mu4e-"))
-
+(register-definition-prefixes "mailx-views" '("mailx-views-"))
 
 ;;; End of scraped data
 

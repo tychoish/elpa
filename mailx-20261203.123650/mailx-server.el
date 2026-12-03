@@ -20,14 +20,13 @@
 (autoload 'mu4e-quit "mu4e" nil t)
 (declare-function mu4e-running-p "mu4e-server")
 
-(defvar mu4e-mu-home nil)
-(defvar mu4e--started nil)
-(defvar mu4e--server-indexing nil)
-(defvar mu4e--update-buffer nil)
-(defvar mu4e-confirm-quit nil)
-(defvar mu4e-context-policy nil)
-(defvar mu4e--server-process nil)
-(defvar mu4e-pong-func nil)
+(defvar mu4e-mu-home)
+(defvar mu4e--started)
+(defvar mu4e--server-indexing)
+(defvar mu4e--update-buffer)
+(defvar mu4e-confirm-quit)
+(defvar mu4e--server-process)
+(defvar mu4e-pong-func)
 
 (defvar mailx--transitioning nil
   "Non-nil while a database switch is stopping the old mu server.
@@ -55,15 +54,18 @@ commands; entry points that would start a server refuse while this is set.")
 ;;;###autoload
 (defun mailx-server-current-home ()
   "Return the database home of the running server, or the configured home."
-  (if (and (mu4e-running-p) (processp mu4e--server-process))
+  (if (and (fboundp 'mu4e-running-p)
+           (mu4e-running-p)
+           (boundp 'mu4e--server-process)
+           (processp mu4e--server-process))
       (when-let* ((arg (seq-find (lambda (item) (string-prefix-p "--muhome=" item))
                                  (process-command mu4e--server-process))))
         (substring arg (length "--muhome=")))
-    mu4e-mu-home))
+    (and (boundp 'mu4e-mu-home) mu4e-mu-home)))
 
 (defun mailx--await-server-ready ()
   "Wait until the running mu server has completed its startup handler."
-  (unless mu4e--started
+  (unless (bound-and-true-p mu4e--started)
     (let* ((ready nil)
            (deadline (+ (float-time) 10))
            (handler mu4e-pong-func)
@@ -83,7 +85,8 @@ commands; entry points that would start a server refuse while this is set.")
         (when (eq mu4e-pong-func wrapper)
           (setq mu4e-pong-func handler)))
       (unless (and ready (mu4e-running-p))
-        (error "Mu server did not become ready for %s" mu4e-mu-home)))))
+        (error "Mu server did not become ready for %s"
+               (and (boundp 'mu4e-mu-home) mu4e-mu-home))))))
 
 ;;;###autoload
 (defun mailx-server-ensure-ready ()
@@ -108,7 +111,7 @@ commands; entry points that would start a server refuse while this is set.")
 
 (defun mailx--stop-server ()
   "Stop mu4e and wait until its detached process exits."
-  (let ((process mu4e--server-process)
+  (let ((process (and (boundp 'mu4e--server-process) mu4e--server-process))
         (mu4e-confirm-quit nil))
     (setq mailx--stopping-process process)
     (unwind-protect
@@ -139,8 +142,9 @@ The server remains stopped until mu4e is next started."
          (old-home (mailx-server-current-home)))
     (unless (equal old-home home)
       (mailx-server--ensure-no-drafts)
-      (when (or mu4e--server-indexing
-                (and (buffer-live-p mu4e--update-buffer)
+      (when (or (bound-and-true-p mu4e--server-indexing)
+                (and (bound-and-true-p mu4e--update-buffer)
+                     (buffer-live-p mu4e--update-buffer)
                      (process-live-p (get-buffer-process mu4e--update-buffer))))
         (user-error "Cannot switch mail databases while an update is running"))
       (when running
