@@ -1,0 +1,59 @@
+#+title: dashux
+
+* Dashboard views
+:PROPERTIES:
+:CUSTOM_ID: dashboard-views
+:END:
+
+dashux supplies composable filters, live completion counts, independent
+clones, and savehist-persisted named views for Emacs dashboards.  It
+requires Emacs 29.1 and annotated-completing-read.
+
+Positive clauses combine with AND for multi-valued attributes and OR for
+single-valued attributes.  Different attributes combine with AND; negative
+clauses exclude matches.  Applying a filter cannot empty a non-empty view.
+
+* Commands
+:PROPERTIES:
+:CUSTOM_ID: commands
+:END:
+
+| Key | Action                         |
+|-----+--------------------------------|
+| /   | Add or remove a filter         |
+| -   | Restore base; C-u clears       |
+| v s | Save current view as new base  |
+| v j | Load saved view in place       |
+| v o | Open saved view in a new buffer |
+| v c | Clone with copied caches       |
+| v b | Switch dashboard buffers       |
+| v d | Delete saved view              |
+| v r | Rename saved view              |
+| v w | Change scope                   |
+| v - | Remove one clause              |
+| v 0 | Clear while preserving scope   |
+
+* Backend protocol
+:PROPERTIES:
+:CUSTOM_ID: backend-protocol
+:END:
+
+Register a =dashux-backend= using =dashux-register-backend=, then enable
+=dashux-mode= in the dashboard.  The backend supplies its scoped in-memory
+item pool, attribute predicates, default state, render callback, buffer
+constructor, and optional cache-copy and layout callbacks.  Constructors
+must return a fresh initialized buffer without fetching network data;
+rendering a new saved scope may initiate discovery in the apply callback.
+
+States contain printable data.  Use =dashux-add-clause= to merge an
+attribute/sign/value triple through the non-empty guard.  Use
+=dashux-filter-items= when rendering the backend's cached item pool.
+Clones establish the captured current view as their own base.  Cache
+independence is the backend clone callback's responsibility.
+
+* License
+:PROPERTIES:
+:CUSTOM_ID: license
+:END:
+
+GNU General Public License version 3 or later; see [[file:LICENSE][LICENSE]].
