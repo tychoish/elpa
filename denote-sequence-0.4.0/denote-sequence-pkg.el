@@ -1,0 +1,2 @@
+;; Generated package description from denote-sequence.el  -*- mode: lisp-data; no-byte-compile: t; lexical-binding:t -*-
+(define-package "denote-sequence" "0.4.0" "Sequence notes or Folgezettel with Denote" '((emacs "28.1") (denote "4.0.0")) :commit "67a51b90bd05112250eee092a72287e3c9e673d4" :authors '(("Protesilaos" . "info@protesilaos.com")) :maintainer '("Protesilaos" . "info@protesilaos.com") :url "https://github.com/protesilaos/denote-sequence")
