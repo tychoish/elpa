@@ -23,11 +23,27 @@
 (declare-function dbus-ping "dbus" (bus service &optional timeout))
 (defvar alert-default-style)
 
+(defcustom cmdr-ssh-agent-retry-interval 300
+  "Seconds to wait before probing for an SSH agent again after a failed probe.
+Each probe can block for `cmdr-ssh-agent-probe-timeout' per candidate socket."
+  :type 'number
+  :group 'cmdr-ssh-agent)
+
+(defvar cmdr--ssh-agent-failed-at nil
+  "Time of the last failed hook-driven SSH agent probe, or nil.")
+
 (defun cmdr-ensure-ssh-agent ()
-  "Discover an SSH agent, retiring Eat and Magit hooks only after success."
-  (when (set-up-ssh-agent)
-    (remove-hook 'eat-mode-hook #'cmdr-ensure-ssh-agent)
-    (remove-hook 'magit-mode-hook #'cmdr-ensure-ssh-agent)))
+  "Discover an SSH agent, retiring Eat and Magit hooks only after success.
+After a failed probe, skip probing for `cmdr-ssh-agent-retry-interval' seconds."
+  (unless (and cmdr--ssh-agent-failed-at
+               (< (float-time (time-since cmdr--ssh-agent-failed-at))
+                  cmdr-ssh-agent-retry-interval))
+    (if (set-up-ssh-agent)
+        (progn
+          (setq cmdr--ssh-agent-failed-at nil)
+          (remove-hook 'eat-mode-hook #'cmdr-ensure-ssh-agent)
+          (remove-hook 'magit-mode-hook #'cmdr-ensure-ssh-agent))
+      (setq cmdr--ssh-agent-failed-at (current-time)))))
 
 (defun cmdr-magit-status-setup ()
   "Append worktree and module sections after Magit's defaults are loaded."

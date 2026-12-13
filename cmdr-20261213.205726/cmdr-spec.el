@@ -68,6 +68,14 @@ Mirrors the arguments of `cmdr-register-command'."
 (defvar cmdr-spec-skipped nil
   "Alist of (NAME . REASON) for specs the last discovery did not install.")
 
+(defcustom cmdr-spec-discover-delay 2
+  "Idle seconds `cmdr-spec-discover-soon' waits before discovering specs."
+  :type 'number
+  :group 'cmdr-spec)
+
+(defvar cmdr-spec--discover-timer nil
+  "Pending idle timer for `cmdr-spec-discover-soon'.")
+
 (defvar cmdr-spec--pending nil
   "Specs whose commands wait for `cmdr' to load.")
 
@@ -785,6 +793,22 @@ Installing again is idempotent."
     (map-put! cmdr-spec--installed name spec)
     (cmdr-spec-refresh)
     spec))
+
+;;;###autoload
+(defun cmdr-spec-discover-soon ()
+  "Run `cmdr-spec-discover' once Emacs is idle, coalescing repeated requests.
+Suitable for hooks that fire many times in a burst, such as one run per
+installed package."
+  (when (timerp cmdr-spec--discover-timer)
+    (cancel-timer cmdr-spec--discover-timer))
+  (setq cmdr-spec--discover-timer
+        (run-with-idle-timer cmdr-spec-discover-delay nil
+                             #'cmdr-spec--discover-from-timer)))
+
+(defun cmdr-spec--discover-from-timer ()
+  "Clear the debounce timer and run `cmdr-spec-discover'."
+  (setq cmdr-spec--discover-timer nil)
+  (cmdr-spec-discover))
 
 ;;;###autoload
 (defun cmdr-spec-discover ()

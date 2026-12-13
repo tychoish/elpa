@@ -367,7 +367,7 @@ passed explicitly, but only GitHub links are registered with
 Idempotent.  Run automatically when this file loads; also run at
 startup through the package autoloads, so PR links open inside
 Emacs even before any code-review command has been used." t)
-(with-eval-after-load 'browse-url (code-review-browse-url-install))
+(with-eval-after-load 'browse-url (unless (rassoc 'code-review-browse-url browse-url-default-handlers) (push (cons "\\`https?://github\\.com/[^/?#]+/[^/?#]+/pull/[0-9]+" 'code-review-browse-url) browse-url-default-handlers)))
 (with-eval-after-load 'forge (code-review-browse-url-install))
 (register-definition-prefixes "code-review-browse" '("code-review-"))
 

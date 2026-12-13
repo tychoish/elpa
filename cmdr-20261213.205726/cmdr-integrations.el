@@ -380,7 +380,7 @@
   :name sprite
   :probe sprite-list
   :hooks ((sprite-state-global-mode-hook . annotated-completing-read-setup-history)
-          (sprite-state-reload-hook . cmdr-spec-discover))
+          (sprite-state-reload-hook . cmdr-spec-discover-soon))
   :settings ((popper-reference-buffers . (mcpkit-stats-mode logx-view-mode)))
   :commands ((cmdr-spec-command :row 2
                                 :category sprite
@@ -401,7 +401,7 @@
 (cmdr-register-spec
   :name arch
   :probe arch-list
-  :hooks ((arch-elpa-after-package-install-hook . cmdr-spec-discover))
+  :hooks ((arch-elpa-after-package-install-hook . cmdr-spec-discover-soon))
   :settings ((popper-reference-buffers . (arch-install-mode hitl-plan-mode)))
   :commands ((cmdr-spec-command :row 2
                                 :category arch

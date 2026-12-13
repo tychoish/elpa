@@ -288,6 +288,13 @@ When FORCE is nil, do nothing unless quickstart file is stale.
 Returns non-nil when quickstart was refreshed.
 
 (fn &optional FORCE)" t)
+(autoload 'arch-elpa-refresh-package-quickstart-async "arch-elpa-bootstrap"
+"Regenerate `package-quickstart-file' in a batch subprocess.
+Do nothing unless the quickstart file is stale or FORCE is non-nil.
+Noninteractive sessions refresh synchronously.  Return the subprocess, the
+already-running one, or nil when nothing was started.
+
+(fn &optional FORCE)" t)
 (autoload 'arch-elpa-flush-package-quickstart "arch-elpa-bootstrap"
 "Ensure any pending `package-quickstart-refresh' runs immediately.
 When FORCE is non-nil, force refresh even if no debounce timer was pending.

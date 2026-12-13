@@ -486,15 +486,20 @@ Emacs even before any code-review command has been used."
 (code-review-browse-url-install)
 
 ;; Register at startup as well: the package autoloads execute this
-;; form when Emacs starts, before `browse-url' itself is loaded (the
-;; `with-eval-after-load' defers until the first link is opened).
-;; Route through the install so the forge-entry reorder (see above)
-;; runs at browse-url load time too — forge may load after us and
-;; take the head of the dispatch list.
+;; form when Emacs starts, and `with-eval-after-load' defers it until
+;; `browse-url' itself loads (package.el requires it).  Only push the
+;; handler entry here: `code-review-browse-url' is autoloaded, so the
+;; code-review/magit stack stays unloaded until a PR link is opened.
+;; Keep the regexp in sync with `code-review-browse-url-regexp'.
 ;;;###autoload
 (with-eval-after-load 'browse-url
-  (code-review-browse-url-install))
+  (unless (rassoc 'code-review-browse-url browse-url-default-handlers)
+    (push (cons "\\`https?://github\\.com/[^/?#]+/[^/?#]+/pull/[0-9]+"
+                'code-review-browse-url)
+          browse-url-default-handlers)))
 
+;; Forge may load after us and take the head of the dispatch list; run
+;; the full install, which reorders, once it does.
 ;;;###autoload
 (with-eval-after-load 'forge
   (code-review-browse-url-install))

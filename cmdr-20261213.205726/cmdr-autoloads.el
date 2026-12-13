@@ -397,6 +397,10 @@ Installing or discovering specs again reinstalls their hooks.
 Installing again is idempotent.
 
 (fn NAME)" t)
+(autoload 'cmdr-spec-discover-soon "cmdr-spec"
+"Run `cmdr-spec-discover' once Emacs is idle, coalescing repeated requests.
+Suitable for hooks that fire many times in a burst, such as one run per
+installed package.")
 (autoload 'cmdr-spec-discover "cmdr-spec"
 "Install every applicable spec and record the rest in `cmdr-spec-skipped'.
 Unchanged specs retain their settings and bindings.  Missing autoloads

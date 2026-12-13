@@ -718,15 +718,77 @@ Returns non-nil when quickstart was refreshed."
     (arch-elpa-sync-package-load-paths)
     (package-quickstart-refresh)
     (setq arch-elpa-quickstart-rebuild-needed nil)
-    (when (and (fboundp 'native-comp-available-p)
-               (native-comp-available-p)
-               (boundp 'package-quickstart-file)
-               (file-exists-p package-quickstart-file))
-      (if (fboundp 'native-compile-async)
-          (native-compile-async package-quickstart-file)
-        (when (fboundp 'native-compile)
-          (native-compile package-quickstart-file))))
+    (arch-elpa--native-compile-quickstart)
     t))
+
+(defun arch-elpa--native-compile-quickstart ()
+  "Native-compile `package-quickstart-file' when native compilation is available."
+  (when (and (fboundp 'native-comp-available-p)
+             (native-comp-available-p)
+             (boundp 'package-quickstart-file)
+             (file-exists-p package-quickstart-file))
+    (if (fboundp 'native-compile-async)
+        (native-compile-async package-quickstart-file)
+      (when (fboundp 'native-compile)
+        (native-compile package-quickstart-file)))))
+
+(defvar arch-elpa--quickstart-process nil
+  "Batch subprocess regenerating `package-quickstart-file', or nil.")
+
+(defun arch-elpa--quickstart-command ()
+  "Return the command line for a batch Emacs regenerating the quickstart file."
+  (list (expand-file-name invocation-name invocation-directory)
+        "--batch" "-Q"
+        "--eval"
+        (format "%S"
+                `(progn
+                   (setq load-path ',load-path)
+                   (setq package-user-dir ,package-user-dir)
+                   (setq package-directory-list ',(bound-and-true-p package-directory-list))
+                   (setq package-quickstart-file ,package-quickstart-file)
+                   (setq package-quickstart t)
+                   (require 'package)
+                   (require 'arch-elpa-bootstrap)
+                   (arch-elpa--ensure-quickstart-advice)
+                   (package-quickstart-refresh)))))
+
+(defun arch-elpa--quickstart-sentinel (process _event)
+  "Finish an asynchronous quickstart refresh when PROCESS exits."
+  (unless (process-live-p process)
+    (setq arch-elpa--quickstart-process nil)
+    (if (zerop (process-exit-status process))
+        (progn
+          (setq arch-elpa-quickstart-rebuild-needed nil)
+          (arch-elpa--native-compile-quickstart)
+          (message "[arch-elpa] package quickstart refreshed"))
+      (message "[arch-elpa] package quickstart refresh failed (see %s)"
+               (buffer-name (process-buffer process))))))
+
+;;;###autoload
+(defun arch-elpa-refresh-package-quickstart-async (&optional force)
+  "Regenerate `package-quickstart-file' in a batch subprocess.
+Do nothing unless the quickstart file is stale or FORCE is non-nil.
+Noninteractive sessions refresh synchronously.  Return the subprocess, the
+already-running one, or nil when nothing was started."
+  (interactive "P")
+  (setq arch-elpa--quickstart-refresh-timer nil)
+  (cond
+   (noninteractive
+    (arch-elpa-refresh-package-quickstart force)
+    nil)
+   ((process-live-p arch-elpa--quickstart-process)
+    arch-elpa--quickstart-process)
+   ((or force (arch-elpa-package-quickstart-stale-p))
+    (require 'package)
+    (arch-elpa-sync-package-load-paths)
+    (message "[arch-elpa] refreshing package quickstart in the background")
+    (setq arch-elpa--quickstart-process
+          (make-process :name "arch-elpa-quickstart"
+                        :buffer (get-buffer-create " *arch-elpa-quickstart*")
+                        :command (arch-elpa--quickstart-command)
+                        :connection-type 'pipe
+                        :noquery t
+                        :sentinel #'arch-elpa--quickstart-sentinel)))))
 
 ;;;###autoload
 (defun arch-elpa-flush-package-quickstart (&optional force)
@@ -749,7 +811,7 @@ When FORCE is non-nil, force refresh even if no debounce timer was pending."
           (run-with-idle-timer arch-elpa-quickstart-refresh-delay
                                nil
                                (lambda ()
-                                 (arch-elpa-refresh-package-quickstart t))))))
+                                 (arch-elpa-refresh-package-quickstart-async t))))))
 
 (defun arch-elpa--on-bootstrap-finished (results _action)
   "Schedule quickstart refresh when RESULTS include installed or upgraded items."
