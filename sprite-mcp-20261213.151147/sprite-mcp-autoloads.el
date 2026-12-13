@@ -65,6 +65,7 @@ Cancels any existing timer first.")
 "Register and return the sprite MCP service name.")
  (add-hook 'mcpkit-provider-functions #'sprite-mcp-tools-provider)
 (register-definition-prefixes "sprite-mcp-tools" '("sprite-mcp-tools-"))
+
 
 ;;; End of scraped data
 
