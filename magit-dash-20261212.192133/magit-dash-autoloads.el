@@ -1187,6 +1187,7 @@ pending step, `m' skips the step at point.
 
 (fn &optional REPO-DIR)" t)
 (register-definition-prefixes "magit-dash-worktree-clean" '("magit-dash-worktree-clean-"))
+
 
 ;;; End of scraped data
 
