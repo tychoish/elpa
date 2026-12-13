@@ -420,6 +420,7 @@ SCOPE-CHANGE skips the local non-empty check for a different item universe."
     (setf (dashux-state-clauses state) nil)
     (dashux--commit-state state)))
 
+;;;###autoload
 (defun dashux-setup-savehist ()
   "Register saved views with savehist without enabling it globally."
   (add-to-list 'savehist-additional-variables 'dashux-saved-views))

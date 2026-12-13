@@ -21,6 +21,8 @@
 (fn &optional CLEAR)" t)
 (autoload 'dashux-clear-all "dashux"
 "Restore mode defaults while preserving this buffer's mandatory scope." t)
+(autoload 'dashux-setup-savehist "dashux"
+"Register saved views with savehist without enabling it globally.")
 (autoload 'dashux-save "dashux"
 "Save the current view as NAME and establish it as this buffer's base.
 
@@ -68,7 +70,6 @@ disabled.
 
 (fn &optional ARG)" t)
 (register-definition-prefixes "dashux" '("dashux-"))
-
 
 ;;; End of scraped data
 
