@@ -140,7 +140,7 @@ If TARGET-PKG is nil, prompt with ACR.
 (autoload 'arch-elpa-install "arch-elpa"
 "ACR-select and install an elisp package via `package-install'." t)
 (autoload 'arch-elpa-list-upgrade-all "arch-elpa"
-"Upgrade all packages with an available upgrade via `package-upgrade-all'." t)
+"Upgrade all packages with an available upgrade via `arch-elpa-bootstrap'." t)
 (autoload 'arch-elpa-show-info "arch-elpa"
 "Display detailed info for PKG-NAME in an arch-elpa info buffer.
 
@@ -148,6 +148,166 @@ If TARGET-PKG is nil, prompt with ACR.
 (autoload 'arch-elpa-list "arch-elpa"
 "Open the arch-elpa package list." t)
 (register-definition-prefixes "arch-elpa" '("arch-elpa-"))
+
+
+;;; Generated autoloads from arch-elpa-bootstrap.el
+
+(autoload 'arch-elpa-toggle-reinstall-mode "arch-elpa-bootstrap"
+"Toggle forced reinstallation for subsequent upgrade operations." t)
+(autoload 'arch-elpa-register-packages "arch-elpa-bootstrap"
+"Append unique package symbols from PKGS to `arch-elpa-packages-list'.
+PKGS can be package symbols or lists of symbols.  Return the updated list.
+
+(fn &rest PKGS)")
+(autoload 'arch-elpa-register-upgrade-packages "arch-elpa-bootstrap"
+"Append unique package symbols from PKGS to `arch-elpa-upgrade-packages-list'.
+Also ensures PKGS are present in `arch-elpa-packages-list' so the upgrade
+list remains a subset of the installed package catalog.
+
+(fn &rest PKGS)")
+(autoload 'arch-elpa-get-group-packages "arch-elpa-bootstrap"
+"Return list of package symbols registered under GROUP symbol.
+
+(fn GROUP)")
+(autoload 'arch-elpa-register-group "arch-elpa-bootstrap"
+"Register package symbols PKGS under GROUP symbol with POLICY.
+POLICY can be `upgrade' (default) or `install'.  If GROUP matches
+`install', `install-only', or starts with \"install-\" and POLICY is
+nil, POLICY defaults to `install'.  Returns `arch-elpa-package-groups'.
+
+(fn GROUP PKGS &optional POLICY)")
+(autoload 'arch-elpa-register-groups "arch-elpa-bootstrap"
+"Register multiple package GROUPS into `arch-elpa-package-groups'.
+GROUPS is an alist of `(GROUP . (PKG ...))' or
+`(GROUP :policy POLICY :packages (PKG ...))'.
+
+(fn GROUPS)")
+(autoload 'arch-elpa-delete-package-artifacts "arch-elpa-bootstrap"
+"Delete installed directory and artifacts for PKG in `package-user-dir'.
+PKG can be a string or symbol.  Returns list of deleted file paths.
+
+(fn PKG)")
+(autoload 'arch-elpa-clean-stale-packages "arch-elpa-bootstrap"
+"Find and remove older, duplicate versions of packages in `package-user-dir'.
+Keeps the newest version of each package and prompts to delete older
+versions unless NO-PROMPT is non-nil.  Returns count of deleted versions.
+
+(fn &optional NO-PROMPT)" t)
+(autoload 'arch-elpa-sync-package-load-paths "arch-elpa-bootstrap"
+"Prune stale package directories from `load-path'.
+Also ensures current ELPA directories and autoloads are loaded.")
+(autoload 'arch-elpa-reactivate-packages "arch-elpa-bootstrap"
+"Refresh installed package activation and reload previously loaded files.
+Reload failures are warned and do not prevent other packages from loading." t)
+(autoload 'arch-elpa-optimize-quickstart-file "arch-elpa-bootstrap"
+"Transform FILE (`package-quickstart.el') into a streamlined format.
+Consolidates `load-path' additions into a static pre-expanded list,
+strips docstrings, removes definition prefixes, and removes redundant
+boilerplate.
+
+(fn FILE)")
+(autoload 'arch-elpa-package-quickstart-stale-p "arch-elpa-bootstrap"
+"Return non-nil when `package-quickstart-file' or its .elc is missing or stale.")
+(autoload 'arch-elpa-refresh-package-quickstart "arch-elpa-bootstrap"
+"Regenerate `package-quickstart-file' and clear the debounce timer.
+When FORCE is nil, do nothing unless quickstart file is stale.
+Returns non-nil when quickstart was refreshed.
+
+(fn &optional FORCE)" t)
+(autoload 'arch-elpa-flush-package-quickstart "arch-elpa-bootstrap"
+"Ensure any pending `package-quickstart-refresh' runs immediately.
+When FORCE is non-nil, force refresh even if no debounce timer was pending.
+
+(fn &optional FORCE)")
+(autoload 'arch-elpa-schedule-quickstart-refresh "arch-elpa-bootstrap"
+"Debounce regeneration of `package-quickstart-file' after package operations.
+
+(fn &rest _)")
+(autoload 'arch-elpa-cancel "arch-elpa-bootstrap"
+"Cancel any in-flight asynchronous ELPA package operation." t)
+(autoload 'arch-elpa-progress-mode "arch-elpa-bootstrap"
+"Major mode for Arch ELPA package installation and upgrade progress.
+
+In addition to any hooks its parent mode `special-mode' might have
+run, this mode runs the hook `arch-elpa-progress-mode-hook', as the
+final or penultimate step during initialization.
+
+\\{arch-elpa-progress-mode-map}" t)
+(autoload 'arch-elpa-install-packages "arch-elpa-bootstrap"
+"Ensure configured or specified ELPA packages in ARGS are installed.
+Falls back to `arch-elpa-packages-list', or `elpaish-bootstrap-packages'
+when `arch-elpa-packages-list' is nil.  With `:async t', runs quietly in
+the background without displaying `*Arch ELPA Progress*'.
+
+(fn &rest ARGS)" t)
+(autoload 'arch-elpa-upgrade-packages "arch-elpa-bootstrap"
+"Upgrade on-demand ELPA packages to their latest archive versions.
+ARGS accepts package symbols, lists, and keyword options (`:group',
+`:sync', `:async', `:refresh', `:force', `:reinstall', `:delay',
+`:confirm', `:paused', `:callback').
+
+(fn &rest ARGS)" t)
+(autoload 'arch-elpa-reinstall-packages "arch-elpa-bootstrap"
+"Reinstall packages in ARGS (or `arch-elpa-upgrade-packages-list').
+
+(fn &rest ARGS)" t)
+(autoload 'arch-elpa-upgrade-group "arch-elpa-bootstrap"
+"Upgrade all packages belonging to GROUP.
+Interactively, prompt for GROUP among `arch-elpa-package-groups'.
+With prefix argument SYNC, run synchronously.
+
+(fn GROUP &optional SYNC)" t)
+(autoload 'arch-elpa-install-local-packages "arch-elpa-bootstrap"
+"Build and install packages from local ELPAish recipes into Emacs.
+SCOPE may be `installed' (default), `upgrade', `all', a list of package
+symbols/strings, or a single symbol/string.  STREAM, SYNC, ASYNC, DELAY,
+CONFIRM, CLEANUP, CALLBACK, WORKERS, and FORCE control execution.
+
+(fn &optional SCOPE &key STREAM SYNC ASYNC DELAY CONFIRM CLEANUP CALLBACK WORKERS FORCE)" t)
+(autoload 'arch-elpa-install-local-package "arch-elpa-bootstrap"
+"Build and install a PACKAGE (or list) from local ELPAish recipes.
+STREAM, SYNC, ASYNC, DELAY, CONFIRM, CLEANUP, CALLBACK, WORKERS, and FORCE
+control execution.
+
+(fn &optional PACKAGE &key STREAM SYNC ASYNC DELAY CONFIRM CLEANUP CALLBACK WORKERS FORCE)" t)
+(autoload 'arch-elpa-install-local "arch-elpa-bootstrap"
+"Build REPOSITORY and install its package in the current Emacs session.
+REPOSITORY may be a local directory, Git URL, `elpaish-recipe', or a scope
+symbol (`installed', `upgrade', `all').  OPTIONS are passed to
+`elpaish-build-source-artifact' or `arch-elpa-install-local-packages'.
+
+(fn &optional REPOSITORY &rest OPTIONS)" t)
+(autoload 'arch-elpa-upgrade-local "arch-elpa-bootstrap"
+"Build and upgrade local ELPAish repository packages for SCOPE.
+SCOPE defaults to `upgrade'; OPTIONS are passed to
+`arch-elpa-install-local-packages'.  Interactively, prompt with
+`annotated-completing-read' for the scope and execution mode.
+
+(fn &optional SCOPE &rest OPTIONS)" t)
+(autoload 'arch-elpa-rebuild-local-package "arch-elpa-bootstrap"
+"Rebuild PKG from its local clean Git checkout and reinstall it.
+STREAM defaults to `snapshot' (or `elpaish-release-mode').
+
+(fn PKG &optional STREAM)" t)
+(autoload 'arch-elpa-ops-upgrade "arch-elpa-bootstrap"
+"Upgrade installed PACKAGES, or all upgradable packages when ALL is non-nil.
+REFRESH refreshes archives at most once.  REINSTALL forces reinstallation.
+ASYNC runs in the background via `arch-elpa--do-packages-async' with
+POOL-SIZE workers and returns immediately.  Returns a structured plist.
+
+(fn &key PACKAGES ALL REFRESH REINSTALL ASYNC POOL-SIZE)")
+(register-definition-prefixes "arch-elpa-bootstrap" '("arch-elpa-"))
+
+
+;;; Generated autoloads from arch-mcp.el
+
+(autoload 'arch-mcp-start "arch-mcp"
+"Start or merge the `arch' MCP service on PORT.
+When PORT is nil and a shared `mcpkit' server is active, attach to it;
+otherwise listen on PORT or `arch-mcp-port'.
+
+(fn &optional PORT)" t)
+(register-definition-prefixes "arch-mcp" '("arch-mcp-"))
 
 
 ;;; Generated autoloads from arch-sets.el

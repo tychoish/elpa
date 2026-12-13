@@ -85,6 +85,12 @@ preserve their host, backend, wide-mode, and search scope when cloned.
   - [[#arch-elpa-search][arch-elpa-search]]
   - [[#arch-elpa-install][arch-elpa-install]]
   - [[#arch-elpa-list-upgrade-all][arch-elpa-list-upgrade-all]]
+  - [[#arch-elpa-install-packages][arch-elpa-install-packages]]
+  - [[#arch-elpa-upgrade-packages][arch-elpa-upgrade-packages]]
+  - [[#arch-elpa-upgrade-group][arch-elpa-upgrade-group]]
+  - [[#arch-elpa-install-local][arch-elpa-install-local]]
+  - [[#arch-elpa-refresh-package-quickstart][arch-elpa-refresh-package-quickstart]]
+  - [[#arch-elpa-clean-stale-packages][arch-elpa-clean-stale-packages]]
 - [[#related-packages][Related Packages]]
 - [[#license][License]]
 
@@ -314,11 +320,11 @@ Package sets allow synchronizing installed software configurations across workst
 
 Manage Emacs Lisp packages through the same keyboard conventions:
 - =M-x arch-elpa-list= displays installed, upgradeable, and available ELPA/MELPA packages.
-- Use ~m~ and ~SPC~ to mark multiple packages, then ~x~ to install or ~D~ to delete in batch.
+- Use ~m~ and ~SPC~ to mark multiple packages, then ~xi~ to install or ~xr~ to delete in batch.
 - Filter by status with ~f~, or use ~v i~ and ~v u~ for installed and upgradeable packages.
 - The list includes all packages in configured archive metadata; ~w~ toggles
   installed-only mode and ~C~ refreshes archive metadata.
-- Press ~U~ (=arch-elpa-list-upgrade-all=) to upgrade all outdated ELPA packages in one stroke.
+- Press ~U~ (=arch-elpa-list-upgrade-all=) to upgrade all outdated ELPA packages in one stroke, ~P~ (=arch-elpa-install-packages=) to ensure catalog packages are installed, ~G~ (=arch-elpa-upgrade-group=) to upgrade a registered group in =*Arch ELPA Progress*=, ~xl~ (=arch-elpa-install-local=) to build and install from local ELPAish recipes, ~vc~ (=arch-elpa-clean-stale-packages=) to remove older duplicate directories, and ~ve~ (=arch-elpa-refresh-package-quickstart=) to rebuild and optimize =package-quickstart.el=.
 
 ** Dispatch Transient Menu
 :PROPERTIES:
@@ -326,11 +332,25 @@ Manage Emacs Lisp packages through the same keyboard conventions:
 :END:
 
 Invoke =M-x arch-dispatch= to view all top-level operations in an ergonomic popup menu:
-- *Search*: ~s~ (Search), ~S~ (Search AUR)
+- *Search*: ~ss~ (Search), ~sa~ (Search AUR)
 - *View*: ~l~ (List installed), ~fp~ (Find package), ~i~ (Package info), ~b~ (Switch buffer), ~ki~ (Kill buffers)
 - *Install*: ~xp~ (Install package)
 - *System*: ~h~ (Select host/backend), ~y~ (Sync databases), ~xf~ (Force sync), ~p~ (Upgrade installed on Arch), ~u~ (Full system upgrade), ~xa~ (Full Arch upgrade with AUR skipped)
 - *Upgrade groups*: ~P~ (Configured packages), ~G~ (Select package group)
+- *ELPA*: ~el~ (List ELPA packages), ~ep~ (Install bootstrap packages), ~eu~ (Upgrade ELPA packages), ~eg~ (Upgrade ELPA group), ~ec~ (Clean stale ELPA packages)
+
+** MCPkit Service (~arch-mcp~)
+:PROPERTIES:
+:CUSTOM_ID: arch-mcp-service
+:END:
+
+Requiring ~arch-mcp~ registers the =arch= MCP service with ~mcpkit~ (included in ~mcpkit-service-modules~; start standalone or merge via =M-x arch-mcp-start=):
+- ~arch_elpa_upgrade~: Upgrade or reinstall ELPA packages (=elpaish_upgrade= redirects here via ~mcpkit-tool-aliases~).
+- ~arch_elpa_install~: Install configured bootstrap or named ELPA packages.
+- ~arch_elpa_list~ / ~arch_elpa_package_info~: Inspect ELPA catalog entries, versions, dependencies, and =.elpaish-commit= tracking state.
+- ~arch_elpa_clean_stale~: Find or prune older duplicate package directories under =package-user-dir=.
+- ~arch_elpa_refresh_quickstart~: Refresh load paths and regenerate the optimized =package-quickstart= file.
+- ~arch_list_packages~ / ~arch_package_info~: Read-only queries across registered OS package backends (~pacman~, ~yay~, ~apt~).
 
 * API Reference
 :PROPERTIES:
@@ -365,6 +385,12 @@ Invoke =M-x arch-dispatch= to view all top-level operations in an ergonomic popu
 | [[#arch-elpa-search][~arch-elpa-search~]]                         | Command  | Search ELPA package archives via ACR completion                     |
 | [[#arch-elpa-install][~arch-elpa-install~]]                       | Command  | Prompt and install an ELPA package                                  |
 | [[#arch-elpa-list-upgrade-all][~arch-elpa-list-upgrade-all~]]     | Command  | Upgrade all outdated ELPA packages in one operation                 |
+| [[#arch-elpa-install-packages][~arch-elpa-install-packages~]]       | Command  | Ensure catalog or bootstrap ELPA packages are installed             |
+| [[#arch-elpa-upgrade-packages][~arch-elpa-upgrade-packages~]]       | Command  | Upgrade configured ELPA packages in =*Arch ELPA Progress*=          |
+| [[#arch-elpa-upgrade-group][~arch-elpa-upgrade-group~]]             | Command  | Upgrade a named ELPA package group from =arch-elpa-package-groups=  |
+| [[#arch-elpa-install-local][~arch-elpa-install-local~]]             | Command  | Build and install a package from a local checkout or ELPAish recipe |
+| [[#arch-elpa-refresh-package-quickstart][~arch-elpa-refresh-package-quickstart~]] | Command | Regenerate and optimize =package-quickstart.el=                   |
+| [[#arch-elpa-clean-stale-packages][~arch-elpa-clean-stale-packages~]] | Command  | Remove older duplicate package versions in =package-user-dir=       |
 
 ** arch-dispatch
 :PROPERTIES:
@@ -548,6 +574,48 @@ Prompt and install an ELPA package using ACR selection.
 :END:
 
 Upgrade all outdated ELPA packages in a single batch operation.
+
+** arch-elpa-install-packages
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-install-packages
+:END:
+
+Ensure configured ELPA catalog packages (~arch-elpa-packages-list~, falling back to ~elpaish-bootstrap-packages~) are installed synchronously or quietly in the background with ~:async t~.
+
+** arch-elpa-upgrade-packages
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-upgrade-packages
+:END:
+
+Upgrade configured packages in ~arch-elpa-upgrade-packages-list~ with cooperative yielding and interactive controls in =*Arch ELPA Progress*=.
+
+** arch-elpa-upgrade-group
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-upgrade-group
+:END:
+
+Select a registered package group from ~arch-elpa-package-groups~ and upgrade its packages.
+
+** arch-elpa-install-local
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-install-local
+:END:
+
+Build and install a package from a local checkout, Git URL, or ELPAish recipe when =elpaish= is loaded.
+
+** arch-elpa-refresh-package-quickstart
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-refresh-package-quickstart
+:END:
+
+Synchronize ELPA ~load-path~ entries and regenerate an optimized ~package-quickstart-file~.
+
+** arch-elpa-clean-stale-packages
+:PROPERTIES:
+:CUSTOM_ID: arch-elpa-clean-stale-packages
+:END:
+
+Remove older duplicate package directories and archive artifacts from ~package-user-dir~.
 
 * Related Packages
 :PROPERTIES:
