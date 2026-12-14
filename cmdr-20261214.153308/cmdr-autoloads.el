@@ -407,6 +407,56 @@ Unchanged specs retain their settings and bindings.  Missing autoloads
 are retried and owned hooks are restored on subsequent calls.
 Use `cmdr-spec-reload' to explicitly reinstall existing specs." t)
 (register-definition-prefixes "cmdr-spec" '("cmdr-"))
+
+
+;;; Generated autoloads from cmdr-theme.el
+
+(autoload 'cmdr-theme-apply-font "cmdr-theme"
+"Apply the resolved `cmdr-theme' font to `default-frame-alist' and FRAME.
+When FRAME is nil, apply to all existing graphical frames.  Returns the
+applied font string, or nil when no font mapping is configured.
+
+(fn &optional FRAME)" t)
+(autoload 'cmdr-theme-apply-default-theme "cmdr-theme"
+"Apply Modus options and load `cmdr-theme-default-theme'.
+Lazy-loads `modus-themes' only when `cmdr-theme-default-theme' is a
+Modus theme.  When `cmdr-theme-default-theme' is nil, do nothing." t)
+(autoload 'cmdr-theme-sync-lucid-menu "cmdr-theme"
+"Update Xresources for Lucid menus using the active Modus theme palette.
+Only acts on Lucid builds when `modus-themes' is already loaded and an
+X11 graphical frame is active (either FRAME, or any live frame when
+FRAME is nil).  Does not load `modus-themes'.  When FORCE is non-nil (or
+when called interactively), re-merges even if the Xresources payload for
+the display is unchanged.
+
+(fn &optional FRAME FORCE)" t)
+(defvar cmdr-theme-mode nil
+"Non-nil if Cmdr-Theme mode is enabled.
+See the `cmdr-theme-mode' command
+for a description of this minor mode.
+Setting this variable directly does not take effect;
+either customize it (see the info node `Easy Customization')
+or call the function `cmdr-theme-mode'.")
+(custom-autoload 'cmdr-theme-mode "cmdr-theme" nil)
+(autoload 'cmdr-theme-mode "cmdr-theme"
+"Global minor mode managing theme defaults, frame tuning, and fonts.
+
+This is a global minor mode.  If called interactively, toggle the
+`Cmdr-Theme mode' mode.  If the prefix argument is positive, enable the
+mode, and if it is zero or negative, disable the mode.
+
+If called from Lisp, toggle the mode if ARG is `toggle'.  Enable the
+mode if ARG is nil, omitted, or is a positive number.  Disable the mode
+if ARG is a negative number.
+
+To check whether the minor mode is enabled in the current buffer,
+evaluate `(default-value \\='cmdr-theme-mode)'.
+
+The mode's hook is called both when the mode is enabled and when it is
+disabled.
+
+(fn &optional ARG)" t)
+(register-definition-prefixes "cmdr-theme" '("cmdr-theme-"))
 
 ;;; End of scraped data
 

@@ -23,6 +23,8 @@ exception, =cmdr-mode=, is a plain minor mode you turn on yourself).
 | =cmdr-ops=          | Autoloaded interactive operations (windows, buffers, text) | =annotated-completing-read= (at call time) |
 | =cmdr-cycle=        | Generic context-scoped buffer cycling                      | built-ins only                             |
 | =cmdr-mode=         | Global minor mode attaching =cmdr-mode-map=                | =cmdr-keys=                                |
+| =cmdr-frame=        | Frame opacity, tooltips, menubar, and buffer policy mode   | =cmdr-ops=                                 |
+| =cmdr-theme=        | Theme defaults, Lucid Xresources sync, and font mapping    | =cmdr-ops=                                 |
 | =cmdr-spec=         | Declarative specs and discovery                            | =cmdr-keys=, =cmdr-macros=, =cmdr-cycle=   |
 | =cmdr-defaults=     | Opt-in general editing and navigation spec                 | =cmdr-spec=                                |
 | =cmdr-integrations= | Mail, AI, network, notes and personal tooling specs        | =cmdr-spec=, =cmdr-macros=                 |

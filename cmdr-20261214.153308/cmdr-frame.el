@@ -21,6 +21,7 @@
 (declare-function modus-themes-get-current-theme "modus-themes" ())
 (declare-function modus-themes-get-color-value "modus-themes"
                   (color &optional with-overrides theme))
+(autoload 'cmdr-theme-sync-lucid-menu "cmdr-theme" nil t)
 
 (defvar use-system-tooltips)
 (defvar x-gtk-use-system-tooltips)
@@ -56,6 +57,11 @@
 
 (defcustom cmdr-frame-high-contrast-tooltips t
   "When non-nil, apply high-contrast tooltip styling and disable system ones."
+  :type 'boolean
+  :group 'cmdr-frame)
+
+(defcustom cmdr-frame-lucid-menu-colors t
+  "When non-nil, sync Lucid menu Xresources with the active Modus palette."
   :type 'boolean
   :group 'cmdr-frame)
 
@@ -184,6 +190,19 @@
       (face-spec-recalc 'tooltip frame))
     (setq cmdr-frame--saved-tooltip-override nil)))
 
+(defun cmdr-frame--maybe-sync-lucid-menu (&optional frame)
+  "Sync Lucid menu Xresources lazily when Modus and X11 frames are active."
+  (when (and cmdr-frame-lucid-menu-colors
+             (featurep 'modus-themes)
+             (if frame
+                 (and (display-graphic-p frame)
+                      (eq (window-system frame) 'x))
+               (seq-some (lambda (f)
+                           (and (display-graphic-p f)
+                                (eq (window-system f) 'x)))
+                         (frame-list))))
+    (cmdr-theme-sync-lucid-menu frame)))
+
 (defun cmdr-frame--setup-frame (frame)
   "Apply frame settings to FRAME."
   (when (and cmdr-frame-opacity (display-graphic-p frame))
@@ -195,10 +214,11 @@
   (when cmdr-frame-buffer-predicate
     (cmdr-frame-install-buffer-predicate frame))
   (when cmdr-frame-high-contrast-tooltips
-    (cmdr-frame--apply-tooltip-face)))
+    (cmdr-frame--apply-tooltip-face))
+  (cmdr-frame--maybe-sync-lucid-menu frame))
 
-(defun cmdr-frame--reapply-after-theme (&rest _theme)
-  "Re-apply frame display, opacity, and tooltip styling after a theme loads."
+(defun cmdr-frame--reapply-after-theme (&rest theme)
+  "Re-apply frame display, opacity, and tooltip styling after THEME loads."
   (when cmdr-frame-tty-transparent
     (seq-do #'frame-unset-background-for-tty (frame-list)))
   (when cmdr-frame-opacity
@@ -206,7 +226,9 @@
       (when (display-graphic-p f)
         (ensure-frame-opacity cmdr-frame-opacity f))))
   (when cmdr-frame-high-contrast-tooltips
-    (cmdr-frame--apply-tooltip-face)))
+    (cmdr-frame--apply-tooltip-face))
+  (unless (eq (car theme) 'user)
+    (cmdr-frame--maybe-sync-lucid-menu)))
 
 
 ;;;###autoload
