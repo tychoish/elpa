@@ -63,6 +63,18 @@
   "Face for the review buffer's title line; `:extend' paints the full width."
   :group 'hitl-plan)
 
+(defcustom hitl-plan-ui-follow nil
+  "When non-nil, keep point on the first active step while a plan runs.
+By default the plan buffer never moves point or scrolls on refresh."
+  :type 'boolean
+  :group 'hitl-plan)
+
+(defun hitl-plan-ui-toggle-follow ()
+  "Toggle `hitl-plan-ui-follow'."
+  (interactive)
+  (setq hitl-plan-ui-follow (not hitl-plan-ui-follow))
+  (message "hitl plan follow mode %s" (if hitl-plan-ui-follow "on" "off")))
+
 (defcustom hitl-plan-ui-key-column-gap 4
   "Number of spaces between columns of the review buffer's key block."
   :type 'natnum
@@ -286,6 +298,7 @@ MULTI-OP adds an op column.  Optional WIDTHS is a plist from
      ("d/k" "discard" hitl-plan-ui-discard))
     ("Other" ("RET" "visit" hitl-plan-ui-visit-target)
      ("g" "refresh" hitl-plan-ui-refresh)
+     ("t" "follow" hitl-plan-ui-toggle-follow)
      ("q" "quit" quit-window)
      ("," "commands" hitl-plan-ui-command)))
   "Review-buffer commands as (GROUP (KEYS LABEL COMMAND)...).
@@ -343,6 +356,13 @@ step finishes, lands on the first actionable step instead of a done one."
                        (hitl-plan-async-running-p plan)
                        stats))
          (win (get-buffer-window (current-buffer) t))
+         (fresh (= (buffer-size) 0))
+         (prev-line (line-number-at-pos))
+         (prev-col (current-column))
+         (wins (seq-map (lambda (w)
+                          (list w (line-number-at-pos (window-start w))
+                                (line-number-at-pos (window-point w))))
+                        (get-buffer-window-list (current-buffer) nil t)))
          restore first-pending active-pos active-id)
     (erase-buffer)
     (insert (propertize (format "HITL plan %s  [%s]%s%s\n"
@@ -456,17 +476,42 @@ step finishes, lands on the first actionable step instead of a done one."
           (when (and prev-id (not prev-collected-p)
                      (eql prev-id (hitl-plan-step-id step)))
             (setq restore start))))
-      (if (and active-pos (not (equal active-id hitl-plan-ui--last-active-id)))
-          (progn
-            (goto-char active-pos)
-            (when (and win (window-live-p win))
-              (set-window-point
-               win
-               (save-excursion
-                 (goto-char active-pos)
-                 (forward-line (- (round (* 0.6 (window-body-height win)))))
-                 (point)))))
-        (goto-char (or restore first-pending first-step)))
+      (cond
+       ((or fresh (and prev-collected-p (not restore)))
+        (goto-char (or first-pending first-step)))
+       ((and hitl-plan-ui-follow active-pos)
+        (goto-char active-pos)
+        (when (and win (window-live-p win)
+                   (not (equal active-id hitl-plan-ui--last-active-id)))
+          (set-window-point
+           win
+           (save-excursion
+             (goto-char active-pos)
+             (forward-line (- (round (* 0.6 (window-body-height win)))))
+             (point)))))
+       (restore
+        (goto-char restore)
+        (move-to-column prev-col))
+       (t
+        (goto-char (point-min))
+        (forward-line (1- prev-line))
+        (move-to-column prev-col)))
+      ;; Without follow mode, keep every window where it was.
+      (unless (or fresh hitl-plan-ui-follow)
+        (seq-do (lambda (entry)
+                  (when (window-live-p (car entry))
+                    (save-excursion
+                      (goto-char (point-min))
+                      (forward-line (1- (nth 1 entry)))
+                      (set-window-start (car entry) (point)))
+                    (unless (eq (car entry) (selected-window))
+                      (save-excursion
+                        (goto-char (point-min))
+                        (forward-line (1- (nth 2 entry)))
+                        (set-window-point (car entry) (point))))))
+                wins)
+        (when (and win (eq win (selected-window)))
+          (set-window-point win (point))))
       (setq hitl-plan-ui--last-active-id active-id)
       (hitl-plan-ui--update-directory))))
 
@@ -1020,6 +1065,7 @@ For callers (such as the MCP tools) that change PLAN outside the buffer."
   "L"       #'hitl-plan-ui-cycle-log-notes
   "RET"     #'hitl-plan-ui-visit-target
   "g"       #'hitl-plan-ui-refresh
+  "t"       #'hitl-plan-ui-toggle-follow
   "r"       #'hitl-plan-ui-retry
   "C"       #'hitl-plan-ui-reset
   "R"       #'hitl-plan-ui-regenerate
