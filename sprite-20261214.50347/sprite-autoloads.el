@@ -81,11 +81,13 @@ Supported keyword arguments:
     Timer log prefix (defaults to \"[run]\").
   :name STRING
     Human-readable batch identifier for status display and cancel menus.
+  :interactive-only BOOL
+    When non-nil, skip execution in `noninteractive' (batch) sessions.
 
-In noninteractive (batch) sessions, runs all operations synchronously.
-Return a cancellation function.
+In noninteractive (batch) sessions, runs all operations synchronously
+unless `:interactive-only' is non-nil.  Return a cancellation function.
 
-(fn &key OPERATIONS OPS (DELAY 0.1) RUN-AFTER INITIAL-DELAY ARGS ARGLIST ON-DONE FRAME BUFFER (LOG-PREFIX \"[run]\") NAME)")
+(fn &key OPERATIONS OPS (DELAY 0.1) RUN-AFTER INITIAL-DELAY ARGS ARGLIST ON-DONE FRAME BUFFER (LOG-PREFIX \"[run]\") NAME INTERACTIVE-ONLY)")
 (defalias 'sprite-batch-run #'sprite-run-batch)
 (defalias 'sprite-run #'sprite-run-batch)
 (autoload 'sprite-state-reload "sprite-batch"
@@ -97,7 +99,7 @@ when recovery completes, including when no modes needed recovery." t)
 "Run startup OPERATIONS yielding between each in interactive sessions.
 OPERATIONS defaults to `sprite-startup-operations'.
 Supported ARGS keyword arguments include :delay, :run-after, :on-done, :frame,
-:buffer, and :name.
+:buffer, :name, and :interactive-only.
 Specialized case of `sprite-run-batch' with default args `(1)' and log
 prefix \"[startup]\".
 

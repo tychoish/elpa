@@ -4,8 +4,8 @@
 
 ;; Author: Alvaro Ramirez https://xenodium.com
 ;; URL: https://github.com/xenodium/agent-shell
-;; Package-Version: 20261213.1232
-;; Package-Revision: 8446eaea480c
+;; Package-Version: 20261213.1933
+;; Package-Revision: 1c8ea05847b1
 ;; Package-Requires: ((emacs "29.1") (shell-maker "0.98.3") (acp "0.21.1"))
 
 (defconst agent-shell--version "1.0.5")

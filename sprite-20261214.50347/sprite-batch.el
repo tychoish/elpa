@@ -80,7 +80,8 @@ If FRAME is non-nil and live, BODY executes with FRAME selected."
   (cadr entry))
 
 (defconst sprite-batch--entry-keys
-  '((:op :args :name) (:form :name))
+  '((:op :args :name :interactive-only)
+    (:form :name :interactive-only))
   "Keys each keyword-headed operation entry may use, by its leading keyword.")
 
 (defun sprite-batch--validate-entry (entry)
@@ -109,23 +110,33 @@ If FRAME is non-nil and live, BODY executes with FRAME selected."
 
 (defun sprite-batch--resolve-entry (entry args)
   "Return (LABEL . THUNK) for operation ENTRY, with batch ARGS.
-ENTRY is a function, (:mode MODE), (:op FN [:args ARGS] [:name LABEL]) or
-(:form FORM :name LABEL), where a `:form' entry must be named.  `:op'
-passes only its own `:args' (none by default), never the batch ARGS;
-`:form' is evaluated with lexical binding."
+ENTRY is a function, (:mode MODE),
+\(:op FN [:args ARGS] [:name LABEL] [:interactive-only BOOL]) or
+\(:form FORM :name LABEL [:interactive-only BOOL]), where a `:form' entry
+must be named.  `:op' passes only its own `:args' (none by default),
+never the batch ARGS; `:form' is evaluated with lexical binding.
+When `:interactive-only' is non-nil and `noninteractive' is non-nil,
+THUNK is `ignore' so the entry is a no-op in batch sessions."
   (cond
    ((and (consp entry) (eq (car entry) :mode))
     (let ((mode (sprite-batch--startup-mode entry)))
       (cons mode (sprite-batch--function-thunk mode args))))
    ((and (consp entry) (memq (car entry) '(:op :form)))
     (sprite-batch--validate-entry entry)
-    (let ((label (plist-get entry :name)))
+    (let ((label (plist-get entry :name))
+          (skip-p (and noninteractive (plist-get entry :interactive-only))))
       (pcase (car entry)
         (:op (let ((fn (plist-get entry :op))
                    (own-args (plist-get entry :args)))
-               (cons (or label fn) (sprite-batch--function-thunk fn own-args))))
+               (cons (or label fn)
+                     (if skip-p
+                         #'ignore
+                       (sprite-batch--function-thunk fn own-args)))))
         (:form (let ((form (plist-get entry :form)))
-                 (cons label (lambda () (eval form t))))))))
+                 (cons label
+                       (if skip-p
+                           #'ignore
+                         (lambda () (eval form t)))))))))
    (t (cons entry (sprite-batch--function-thunk entry args)))))
 
 (defun sprite-batch--execute-operation (fn &optional args frame buffer log-prefix)
@@ -146,7 +157,7 @@ log operation duration with LOG-PREFIX if it exceeds `sprite-slow-op-threshold'.
 ;;;###autoload
 (cl-defun sprite-run-batch (&key operations ops (delay 0.1) run-after initial-delay
                                  args arglist on-done frame buffer (log-prefix "[run]")
-                                 name)
+                                 name interactive-only)
   "Run OPERATIONS in order, yielding between each in interactive sessions.
 OPERATIONS (or OPS) may be a list of functions, a vector, a generator
 iterator, a gen stream, a single function, or a symbol whose value is
@@ -173,96 +184,100 @@ Supported keyword arguments:
     Timer log prefix (defaults to \"[run]\").
   :name STRING
     Human-readable batch identifier for status display and cancel menus.
+  :interactive-only BOOL
+    When non-nil, skip execution in `noninteractive' (batch) sessions.
 
-In noninteractive (batch) sessions, runs all operations synchronously.
-Return a cancellation function."
-  (let* ((source (or operations ops))
-         (items (cond ((and (symbolp source) (boundp source)
-                            (listp (symbol-value source)))
-                       ;; Hooks may contain `t' (run the global value); drop it.
-                       (remq t (symbol-value source)))
-                      ((and (symbolp source) (fboundp source))
-                       (list source))
-                      ((and (functionp source)
-                            (not (equal (func-arity source) '(2 . 2)))
-                            (not (and (featurep 'gen) (fboundp 'gen-p) (funcall 'gen-p source))))
-                       (list source))
-                      (t source)))
-         (iter (sprite--make-iterator items))
-         (total (car iter))
-         (next-fn (cdr iter))
-         (wait (or run-after initial-delay delay 0.1))
-         (delay-sec (or delay 0.1))
-         (fn-args (ensure-list (or args arglist))))
-    (if (or noninteractive (eq total 0))
-        (let (next)
-          (while (setq next (funcall next-fn))
-            (sprite-batch--execute-operation (cdr next) fn-args frame buffer log-prefix))
-          (when on-done (funcall on-done))
-          #'ignore)
-      (let* ((batch-id (cl-incf sprite-batch--id-counter))
-             (handle (sprite-batch-handle--make
-                      :id batch-id
-                      :name (or name (format "batch-%d" batch-id))
-                      :state 'running
-                      :total total
-                      :created-at (current-time))))
-        (letrec ((timer nil)
-                 ;; Move HANDLE from `running' to STATE exactly once.
-                 ;; Return non-nil only for the call that made the transition.
-                 ;; Cancellation logs how far the batch got.
-                 (finish
-                  (lambda (state &optional reason)
-                    (when (eq (sprite-batch-handle-state handle) 'running)
-                      (setf (sprite-batch-handle-state handle) state
-                            (sprite-batch-handle-timer handle) nil)
-                      (when timer (cancel-timer timer))
-                      (setq timer nil
-                            sprite-batch--active-handles
-                            (delq handle sprite-batch--active-handles))
-                      (when (eq state 'cancelled)
-                        (message "[sprite] cancelled #%d %s at %s ops completed%s"
-                                 (sprite-batch-handle-id handle)
-                                 (sprite-batch-handle-name handle)
-                                 (sprite-batch--progress handle)
-                                 (if reason (format " (%s)" reason) "")))
-                      t)))
-                 (cancel-fn (lambda () (funcall finish 'cancelled)))
-                 (schedule
-                  (lambda (secs)
-                    (setq timer (run-with-idle-timer secs nil step))
-                    (setf (sprite-batch-handle-timer handle) timer)))
-                 (step
-                  (lambda ()
-                    (setq timer nil)
-                    (when (eq (sprite-batch-handle-state handle) 'running)
-                      (let ((next (condition-case err (funcall next-fn)
-                                    (error
-                                     (message "[sprite] %s iterator failed: %s"
-                                              (sprite-batch-handle-name handle)
-                                              (error-message-string err))
-                                     nil))))
-                        (if (null next)
-                            (when (funcall finish 'done)
-                              (when on-done
-                                (condition-case err (funcall on-done)
-                                  (error (message "[sprite] %s on-done failed: %s"
-                                                  (sprite-batch-handle-name handle)
-                                                  (error-message-string err))))))
-                          ;; C-g during an operation cancels the batch instead
-                          ;; of leaving it registered but never rescheduled.
-                          (condition-case nil
-                              (sprite-batch--execute-operation
-                               (cdr next) fn-args frame buffer log-prefix)
-                            (quit (funcall finish 'cancelled
-                                           "interrupted by quit during an operation")))
-                          (cl-incf (sprite-batch-handle-current handle))
-                          (when (eq (sprite-batch-handle-state handle) 'running)
-                            (funcall schedule delay-sec))))))))
-          (setf (sprite-batch-handle-cancel-fn handle) cancel-fn)
-          (push handle sprite-batch--active-handles)
-          (funcall schedule wait)
-          cancel-fn)))))
+In noninteractive (batch) sessions, runs all operations synchronously
+unless `:interactive-only' is non-nil.  Return a cancellation function."
+  (if (and interactive-only noninteractive)
+      #'ignore
+    (let* ((source (or operations ops))
+           (items (cond ((and (symbolp source) (boundp source)
+                              (listp (symbol-value source)))
+                         ;; Hooks may contain `t' (run the global value); drop it.
+                         (remq t (symbol-value source)))
+                        ((and (symbolp source) (fboundp source))
+                         (list source))
+                        ((and (functionp source)
+                              (not (equal (func-arity source) '(2 . 2)))
+                              (not (and (featurep 'gen) (fboundp 'gen-p) (funcall 'gen-p source))))
+                         (list source))
+                        (t source)))
+           (iter (sprite--make-iterator items))
+           (total (car iter))
+           (next-fn (cdr iter))
+           (wait (or run-after initial-delay delay 0.1))
+           (delay-sec (or delay 0.1))
+           (fn-args (ensure-list (or args arglist))))
+      (if (or noninteractive (eq total 0))
+          (let (next)
+            (while (setq next (funcall next-fn))
+              (sprite-batch--execute-operation (cdr next) fn-args frame buffer log-prefix))
+            (when on-done (funcall on-done))
+            #'ignore)
+        (let* ((batch-id (cl-incf sprite-batch--id-counter))
+               (handle (sprite-batch-handle--make
+                        :id batch-id
+                        :name (or name (format "batch-%d" batch-id))
+                        :state 'running
+                        :total total
+                        :created-at (current-time))))
+          (letrec ((timer nil)
+                   ;; Move HANDLE from `running' to STATE exactly once.
+                   ;; Return non-nil only for the call that made the transition.
+                   ;; Cancellation logs how far the batch got.
+                   (finish
+                    (lambda (state &optional reason)
+                      (when (eq (sprite-batch-handle-state handle) 'running)
+                        (setf (sprite-batch-handle-state handle) state
+                              (sprite-batch-handle-timer handle) nil)
+                        (when timer (cancel-timer timer))
+                        (setq timer nil
+                              sprite-batch--active-handles
+                              (delq handle sprite-batch--active-handles))
+                        (when (eq state 'cancelled)
+                          (message "[sprite] cancelled #%d %s at %s ops completed%s"
+                                   (sprite-batch-handle-id handle)
+                                   (sprite-batch-handle-name handle)
+                                   (sprite-batch--progress handle)
+                                   (if reason (format " (%s)" reason) "")))
+                        t)))
+                   (cancel-fn (lambda () (funcall finish 'cancelled)))
+                   (schedule
+                    (lambda (secs)
+                      (setq timer (run-with-idle-timer secs nil step))
+                      (setf (sprite-batch-handle-timer handle) timer)))
+                   (step
+                    (lambda ()
+                      (setq timer nil)
+                      (when (eq (sprite-batch-handle-state handle) 'running)
+                        (let ((next (condition-case err (funcall next-fn)
+                                      (error
+                                       (message "[sprite] %s iterator failed: %s"
+                                                (sprite-batch-handle-name handle)
+                                                (error-message-string err))
+                                       nil))))
+                          (if (null next)
+                              (when (funcall finish 'done)
+                                (when on-done
+                                  (condition-case err (funcall on-done)
+                                    (error (message "[sprite] %s on-done failed: %s"
+                                                    (sprite-batch-handle-name handle)
+                                                    (error-message-string err))))))
+                            ;; C-g during an operation cancels the batch instead
+                            ;; of leaving it registered but never rescheduled.
+                            (condition-case nil
+                                (sprite-batch--execute-operation
+                                 (cdr next) fn-args frame buffer log-prefix)
+                              (quit (funcall finish 'cancelled
+                                             "interrupted by quit during an operation")))
+                            (cl-incf (sprite-batch-handle-current handle))
+                            (when (eq (sprite-batch-handle-state handle) 'running)
+                              (funcall schedule delay-sec))))))))
+            (setf (sprite-batch-handle-cancel-fn handle) cancel-fn)
+            (push handle sprite-batch--active-handles)
+            (funcall schedule wait)
+            cancel-fn))))))
 
 ;;;###autoload
 (defalias 'sprite-batch-run #'sprite-run-batch)
@@ -306,7 +321,7 @@ when recovery completes, including when no modes needed recovery."
   "Run startup OPERATIONS yielding between each in interactive sessions.
 OPERATIONS defaults to `sprite-startup-operations'.
 Supported ARGS keyword arguments include :delay, :run-after, :on-done, :frame,
-:buffer, and :name.
+:buffer, :name, and :interactive-only.
 Specialized case of `sprite-run-batch' with default args `(1)' and log
 prefix \"[startup]\"."
   (let* ((has-ops (not (or (null operations) (keywordp operations))))
