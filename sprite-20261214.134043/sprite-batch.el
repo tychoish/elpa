@@ -82,22 +82,50 @@ If FRAME is non-nil and live, BODY executes with FRAME selected."
 (defconst sprite-batch--entry-keys
   '((:op :args :name :interactive-only)
     (:form :name :interactive-only))
-  "Keys each keyword-headed operation entry may use, by its leading keyword.")
+  "Keys each keyword-headed operation entry may use, by operation type.")
 
-(defun sprite-batch--validate-entry (entry)
-  "Signal a user error unless keyword-headed ENTRY is a well-formed plist."
-  (let ((allowed (cons (car entry) (map-elt sprite-batch--entry-keys (car entry)))))
+(defun sprite-batch--entry-label (entry)
+  "Return a concise label for ENTRY without exposing `:args' or full plists."
+  (cond
+   ((symbolp entry) entry)
+   ((and (consp entry) (eq (car entry) :mode) (symbolp (cadr entry)))
+    (cadr entry))
+   ((and (proper-list-p entry) (cl-evenp (length entry)) (keywordp (car entry)))
+    (let ((name (plist-get entry :name)))
+      (or (and (stringp name) (not (string-empty-p name)) name)
+          (plist-get entry :op)
+          (plist-get entry :form)
+          entry)))
+   (t entry)))
+
+(defun sprite-batch--entry-kind (entry)
+  "Return `:op' or `:form' for plist ENTRY, or signal if ambiguous."
+  (when (and (proper-list-p entry) (cl-evenp (length entry)))
+    (let ((has-op (plist-member entry :op))
+          (has-form (plist-member entry :form)))
+      (cond ((and has-op has-form)
+             (user-error "Operation entry cannot specify both :op and :form: %S"
+                         (sprite-batch--entry-label entry)))
+            (has-op :op)
+            (has-form :form)))))
+
+(defun sprite-batch--validate-entry (entry &optional kind)
+  "Signal a user error unless keyword-headed ENTRY is a well-formed plist.
+KIND is `:op' or `:form', or inferred from ENTRY."
+  (let* ((entry-kind (or kind (sprite-batch--entry-kind entry) (car entry)))
+         (allowed (cons entry-kind (map-elt sprite-batch--entry-keys entry-kind))))
     (unless (and (proper-list-p entry) (cl-evenp (length entry))
-                 (plist-get entry (car entry))
-                 (or (not (eq (car entry) :form))
+                 (memq entry-kind '(:op :form))
+                 (plist-get entry entry-kind)
+                 (or (not (eq entry-kind :form))
                      (and (stringp (plist-get entry :name))
                           (not (string-empty-p (plist-get entry :name)))))
                  (seq-every-p (lambda (pair) (memq (car pair) allowed))
                               (seq-partition entry 2)))
       (user-error "Malformed %s operation entry (allowed keys %S%s): %S"
-                  (car entry) allowed
-                  (if (eq (car entry) :form) "; :name string required" "")
-                  entry))))
+                  entry-kind allowed
+                  (if (eq entry-kind :form) "; :name string required" "")
+                  (sprite-batch--entry-label entry)))))
 
 (defun sprite-batch--function-thunk (fn args)
   "Return a thunk running FN: without arguments when nilary, else with ARGS."
@@ -113,30 +141,32 @@ If FRAME is non-nil and live, BODY executes with FRAME selected."
 ENTRY is a function, (:mode MODE),
 \(:op FN [:args ARGS] [:name LABEL] [:interactive-only BOOL]) or
 \(:form FORM :name LABEL [:interactive-only BOOL]), where a `:form' entry
-must be named.  `:op' passes only its own `:args' (none by default),
-never the batch ARGS; `:form' is evaluated with lexical binding.
-When `:interactive-only' is non-nil and `noninteractive' is non-nil,
-THUNK is `ignore' so the entry is a no-op in batch sessions."
+must be named (plist keys may appear in any order).  `:op' passes only its
+own `:args' (none by default), never the batch ARGS; `:form' is evaluated
+with lexical binding.  When `:interactive-only' is non-nil and
+`noninteractive' is non-nil, THUNK is `ignore' so the entry is a no-op
+in batch sessions."
   (cond
    ((and (consp entry) (eq (car entry) :mode))
     (let ((mode (sprite-batch--startup-mode entry)))
       (cons mode (sprite-batch--function-thunk mode args))))
-   ((and (consp entry) (memq (car entry) '(:op :form)))
-    (sprite-batch--validate-entry entry)
-    (let ((label (plist-get entry :name))
-          (skip-p (and noninteractive (plist-get entry :interactive-only))))
-      (pcase (car entry)
-        (:op (let ((fn (plist-get entry :op))
-                   (own-args (plist-get entry :args)))
-               (cons (or label fn)
-                     (if skip-p
-                         #'ignore
-                       (sprite-batch--function-thunk fn own-args)))))
-        (:form (let ((form (plist-get entry :form)))
-                 (cons label
+   ((and (consp entry) (keywordp (car entry)))
+    (let ((kind (sprite-batch--entry-kind entry)))
+      (sprite-batch--validate-entry entry kind)
+      (let ((label (plist-get entry :name))
+            (skip-p (and noninteractive (plist-get entry :interactive-only))))
+        (pcase kind
+          (:op (let ((fn (plist-get entry :op))
+                     (own-args (plist-get entry :args)))
+                 (cons (or label fn)
                        (if skip-p
                            #'ignore
-                         (lambda () (eval form t)))))))))
+                         (sprite-batch--function-thunk fn own-args)))))
+          (:form (let ((form (plist-get entry :form)))
+                   (cons label
+                         (if skip-p
+                             #'ignore
+                           (lambda () (eval form t))))))))))
    (t (cons entry (sprite-batch--function-thunk entry args)))))
 
 (defun sprite-batch--execute-operation (fn &optional args frame buffer log-prefix)
@@ -144,7 +174,7 @@ THUNK is `ignore' so the entry is a no-op in batch sessions."
 FN is anything `sprite-batch--resolve-entry' accepts.
 When `sprite-slow-op-reporting' or `init-file-debug' is non-nil,
 log operation duration with LOG-PREFIX if it exceeds `sprite-slow-op-threshold'."
-  (let ((label fn))
+  (let ((label (sprite-batch--entry-label fn)))
     (condition-case err
         (sprite-batch--with-context frame buffer
           (let ((resolved (sprite-batch--resolve-entry fn args)))

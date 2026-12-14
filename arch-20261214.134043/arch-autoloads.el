@@ -251,11 +251,12 @@ nil, POLICY defaults to `install'.  Returns `arch-elpa-package-groups'.
 
 (fn GROUP PKGS &optional POLICY)")
 (autoload 'arch-elpa-register-groups "arch-elpa-bootstrap"
-"Register multiple package GROUPS into `arch-elpa-package-groups'.
+"Register package GROUPS into `arch-elpa-package-groups'.
+GROUPS defaults to `arch-elpa-package-groups' when omitted or nil.
 GROUPS is an alist of `(GROUP . (PKG ...))' or
 `(GROUP :policy POLICY :packages (PKG ...))'.
 
-(fn GROUPS)")
+(fn &optional GROUPS)" t)
 (autoload 'arch-elpa-delete-package-artifacts "arch-elpa-bootstrap"
 "Delete installed directory and artifacts for PKG in `package-user-dir'.
 PKG can be a string or symbol.  Returns list of deleted file paths.

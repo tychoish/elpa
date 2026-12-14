@@ -257,20 +257,27 @@ nil, POLICY defaults to `install'.  Returns `arch-elpa-package-groups'."
          (prior-pkgs (when existing (arch-elpa--group-packages-list existing)))
          (combined (delete-dups (append prior-pkgs clean-pkgs)))
          (spec (list :policy actual-policy :packages combined)))
-    (if existing
-        (setcdr existing spec)
-      (push (cons group spec) arch-elpa-package-groups))
+    (setq arch-elpa-package-groups
+          (if existing
+              (mapcar (lambda (entry)
+                        (if (eq entry existing)
+                            (cons group spec)
+                          entry))
+                      arch-elpa-package-groups)
+            (cons (cons group spec) arch-elpa-package-groups)))
     (if (eq actual-policy 'upgrade)
         (apply #'arch-elpa-register-upgrade-packages clean-pkgs)
       (apply #'arch-elpa-register-packages clean-pkgs)))
   arch-elpa-package-groups)
 
 ;;;###autoload
-(defun arch-elpa-register-groups (groups)
-  "Register multiple package GROUPS into `arch-elpa-package-groups'.
+(defun arch-elpa-register-groups (&optional groups)
+  "Register package GROUPS into `arch-elpa-package-groups'.
+GROUPS defaults to `arch-elpa-package-groups' when omitted or nil.
 GROUPS is an alist of `(GROUP . (PKG ...))' or
 `(GROUP :policy POLICY :packages (PKG ...))'."
-  (dolist (entry groups)
+  (interactive)
+  (dolist (entry (copy-sequence (or groups arch-elpa-package-groups)))
     (cond
      ((and (consp entry) (keywordp (cadr entry)))
       (arch-elpa-register-group
