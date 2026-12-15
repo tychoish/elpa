@@ -557,7 +557,7 @@
 
 (cmdr-register-spec
   :name erc-tracking
-  :probe "tracking"
+  :probe tracking-mode
   :hooks ((erc-mode-hook . cmdr-erc-require-tracking)))
 
 (cmdr-register-spec

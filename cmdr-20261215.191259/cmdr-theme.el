@@ -75,6 +75,15 @@ When nil, existing user overrides are left unchanged."
   :type 'boolean
   :group 'cmdr-theme)
 
+(defcustom cmdr-theme-lucid-xrdb-mode 'async
+  "How `cmdr-theme-sync-lucid-menu' runs xrdb on Lucid builds.
+`async' starts xrdb as a background process and does not block; `sync'
+waits for it to finish.  Has no effect on non-Lucid toolkits, where no
+Xresources are merged."
+  :type '(choice (const :tag "Background process" async)
+                 (const :tag "Wait for xrdb" sync))
+  :group 'cmdr-theme)
+
 (defcustom cmdr-theme-defer-in-daemon t
   "When non-nil, defer applying `cmdr-theme-default-theme' in daemon mode.
 When enabled in a daemon that has no client frames yet, applying the
@@ -365,6 +374,33 @@ Emacs*popup*shadowThickness: 1\n"
       (apply #'call-process-region
              (point-min) (point-max) xrdb nil nil nil args))))
 
+;; Records the payload when xrdb starts, so a second call cannot launch a
+;; duplicate; the sentinel clears it again if xrdb fails.
+(defun cmdr-theme--merge-xresources-async (xrdb dpy xresources key)
+  "Start XRDB in the background to merge XRESOURCES into display DPY.
+KEY identifies the display in `cmdr-theme--synced-xresources'.  Return
+non-nil when the process started."
+  (let ((args (if dpy (list "-display" dpy "-merge") (list "-merge"))))
+    (condition-case nil
+        (let ((proc (make-process
+                     :name "cmdr-xrdb"
+                     :command (cons xrdb args)
+                     :connection-type 'pipe
+                     :noquery t
+                     :sentinel
+                     (lambda (process _event)
+                       (when (and (memq (process-status process) '(exit signal))
+                                  (not (eql 0 (process-exit-status process))))
+                         (setf (alist-get key cmdr-theme--synced-xresources
+                                          nil t #'equal)
+                               nil))))))
+          (process-send-string proc xresources)
+          (process-send-eof proc)
+          (setf (alist-get key cmdr-theme--synced-xresources nil nil #'equal)
+                xresources)
+          t)
+      (error nil))))
+
 ;;;###autoload
 (defun cmdr-theme-sync-lucid-menu (&optional frame force)
   "Update Xresources for Lucid menus using the active Modus theme palette.
@@ -393,10 +429,13 @@ the display is unchanged."
               (when (or force
                         (not (equal (cdr (assoc key cmdr-theme--synced-xresources))
                                     xresources)))
-                (when (eql 0 (cmdr-theme--merge-xresources xrdb dpy xresources))
-                  (setf (alist-get key cmdr-theme--synced-xresources nil nil #'equal)
-                        xresources)
-                  (setq merged t)))))
+                (if (eq cmdr-theme-lucid-xrdb-mode 'sync)
+                    (when (eql 0 (cmdr-theme--merge-xresources xrdb dpy xresources))
+                      (setf (alist-get key cmdr-theme--synced-xresources nil nil #'equal)
+                            xresources)
+                      (setq merged t))
+                  (when (cmdr-theme--merge-xresources-async xrdb dpy xresources key)
+                    (setq merged t))))))
           merged)))))
 
 ;;;; Mode hooks and lifecycle

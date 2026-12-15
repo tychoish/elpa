@@ -88,7 +88,7 @@ After a failed probe, skip probing for `cmdr-ssh-agent-retry-interval' seconds."
 
 (cmdr-register-spec
   :name alert
-  :probe "alert"
+  :probe alert
   :feature alert
   :activate-hook #'cmdr-alert-setup)
 

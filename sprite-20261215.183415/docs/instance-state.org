@@ -80,7 +80,8 @@ or explicit temporary persistence paths as well.
 * Review stale locks
 
 =M-x sprite-state-cleanup-review= opens Dired with deletion flags on
-stale local Emacs lock symlinks.  Review them and use Dired's execute
+stale local Emacs locks, including PID-named desktop locks under =state/=.
+Review them and use Dired's execute
 command to delete them.  Calling the command does not delete anything.
 With a prefix argument, choose a configuration directory to inspect.
 =sprite-state-cleanup-candidates= returns the same paths programmatically.
@@ -95,6 +96,11 @@ Live, foreign, malformed, and unrelated regular lock files are preserved.
 Histories, plans, backups, and saved desktops are never
 inferred to be disposable from their age.  PID status is a snapshot;
 refresh the review before executing an old deletion list.
+
+Desktop lock host identity is inferred from the existing filename prefix.
+Flat filenames do not encode an unambiguous boundary between hyphenated
+host and instance names, so review those candidates carefully when a
+state directory is shared between hosts with overlapping name prefixes.
 
 =sprite-cleanup-stale= separately supports a dry run for empty or
 marker-only daemon directories and refused TCP server connections.
