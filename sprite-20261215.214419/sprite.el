@@ -113,11 +113,18 @@ only when running as root or under a symlinked `user-emacs-directory'."
      "-")))
 
 ;;;###autoload
+(defun sprite-state-root ()
+  "Return the state directory under `user-emacs-directory', with a trailing slash.
+Unlike `sprite-state-path' the result is not scoped to host or instance,
+so it suits shared files such as the package quickstart."
+  (file-name-as-directory
+   (file-name-concat user-emacs-directory sprite--conf-state-directory)))
+
+;;;###autoload
 (defun sprite-state-path (name)
   "Return full state-directory path for NAME, scoped to host and instance."
   (file-name-concat
-   user-emacs-directory
-   sprite--conf-state-directory
+   (sprite-state-root)
    (sprite-state-file-prefix name)))
 
 ;;;; Identity

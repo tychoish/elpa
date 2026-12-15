@@ -27,6 +27,7 @@
 (declare-function modus-themes-get-color-value "modus-themes"
                   (color &optional with-overrides theme))
 (declare-function modus-themes-select "modus-themes" (theme))
+(declare-function sprite-state-root "sprite" ())
 (declare-function sprite-instance-name "sprite" ())
 (declare-function sprite-system-name "sprite" ())
 
@@ -82,6 +83,33 @@ waits for it to finish.  Has no effect on non-Lucid toolkits, where no
 Xresources are merged."
   :type '(choice (const :tag "Background process" async)
                  (const :tag "Wait for xrdb" sync))
+  :group 'cmdr-theme)
+
+;;;###autoload
+(defcustom cmdr-theme-compile nil
+  "When non-nil, load a compiled copy of `cmdr-theme-default-theme'.
+The copy holds the resolved face and variable specs as literals, plus the
+Lucid Xresources payload, so enabling the theme neither loads
+`modus-themes' nor evaluates its face specs.  A missing or stale copy
+falls back to building the theme normally and is regenerated in the
+background, like `package-quickstart'.  See `cmdr-theme-compile-now'."
+  :type 'boolean
+  :group 'cmdr-theme)
+
+(defcustom cmdr-theme-compile-directory
+  (if (fboundp 'sprite-state-root)
+      (sprite-state-root)
+    (expand-file-name "state/" user-emacs-directory))
+  "Directory holding the compiled theme written by `cmdr-theme-compile-now'.
+By default it is the state directory under `user-emacs-directory', next
+to the package quickstart file, as named by `sprite-state-root' when
+sprite is available."
+  :type 'directory
+  :group 'cmdr-theme)
+
+(defcustom cmdr-theme-compile-delay 20
+  "Idle seconds before a missing or stale compiled theme is regenerated."
+  :type 'number
   :group 'cmdr-theme)
 
 (defcustom cmdr-theme-defer-in-daemon t
@@ -301,24 +329,210 @@ applied font string, or nil when no font mapping is configured."
   (and (symbolp theme)
        (string-prefix-p "modus-" (symbol-name theme))))
 
+;;;; Compiled theme
+
+(defconst cmdr-theme--compiled-format 1
+  "Version of the compiled theme layout, part of its staleness key.")
+
+(defvar cmdr-theme--compile-timer nil
+  "Pending idle timer that regenerates the compiled theme.")
+
+(defvar cmdr-theme--compile-process nil
+  "Background process generating the compiled theme, if any.")
+
+(defun cmdr-theme--compiled-name (theme)
+  "Return the symbol naming the compiled copy of THEME."
+  (intern (format "cmdr-compiled-%s" theme)))
+
+(defun cmdr-theme--compiled-file (theme &optional compiled)
+  "Return the source file of THEME's compiled copy, or its .elc if COMPILED."
+  (expand-file-name (format "%s-theme.el%s" (cmdr-theme--compiled-name theme)
+                            (if compiled "c" ""))
+                    cmdr-theme-compile-directory))
+
+(defun cmdr-theme--modus-version ()
+  "Return a string identifying the installed `modus-themes'."
+  (if-let* (((bound-and-true-p package-alist))
+            (desc (cadr (assq 'modus-themes package-alist)))
+            ((fboundp 'package-desc-version)))
+      (format "%S" (package-desc-version desc))
+    emacs-version))
+
+(defun cmdr-theme--compiled-key (theme)
+  "Return the staleness key of THEME's compiled copy.
+It covers everything that changes the resolved faces."
+  (list cmdr-theme--compiled-format theme
+        cmdr-theme-modus-deuteranopia
+        cmdr-theme-modus-palette-overrides
+        (cmdr-theme--modus-version)))
+
+(defun cmdr-theme--build-theme (theme)
+  "Build THEME the normal way, loading `modus-themes' for a Modus theme."
+  (if (and (cmdr-theme--modus-theme-p theme)
+           (require 'modus-themes nil t)
+           (fboundp 'modus-themes-select))
+      (progn
+        (cmdr-theme--save-and-set 'modus-themes-deuteranopia
+                                  cmdr-theme-modus-deuteranopia)
+        (when cmdr-theme-modus-palette-overrides
+          (cmdr-theme--save-and-set 'modus-themes-common-palette-overrides
+                                    cmdr-theme-modus-palette-overrides))
+        (modus-themes-select theme))
+    (load-theme theme t)))
+
+(defun cmdr-theme--compiled-forms (theme)
+  "Return the forms of THEME's compiled copy, from its loaded settings."
+  (let* ((name (cmdr-theme--compiled-name theme))
+         (settings (reverse (get theme 'theme-settings)))
+         (specs (lambda (kind)
+                  (thread-last settings
+                               (seq-filter (lambda (entry) (eq (car entry) kind)))
+                               (seq-map (lambda (entry)
+                                          (list 'quote (list (nth 1 entry)
+                                                             (nth 3 entry)))))))))
+    `((deftheme ,name ,(format "Compiled copy of `%s' made by cmdr-theme." theme))
+      (custom-theme-set-faces ',name ,@(funcall specs 'theme-face))
+      (custom-theme-set-variables ',name ,@(funcall specs 'theme-value))
+      (put ',name 'cmdr-theme-key ',(cmdr-theme--compiled-key theme))
+      (put ',name 'cmdr-theme-xresources
+           ,(cmdr-theme--lucid-xresources theme))
+      (provide-theme ',name))))
+
+;;;###autoload
+(defun cmdr-theme-compile-theme (&optional theme)
+  "Build THEME and write its compiled copy to `cmdr-theme-compile-directory'.
+THEME defaults to `cmdr-theme-default-theme'.  Run in this Emacs, so this
+loads `modus-themes' here; `cmdr-theme-compile-now' does it in a
+subprocess instead.  Files are written to a temporary directory and moved
+into place, so a reader never sees a partial theme.  Return the path of
+the compiled file."
+  (interactive)
+  (require 'bytecomp)
+  (let ((theme (or theme cmdr-theme-default-theme)))
+    (unless theme
+      (user-error "No `cmdr-theme-default-theme' to compile"))
+    (let* ((dir (file-name-as-directory cmdr-theme-compile-directory))
+           (tmp (progn (make-directory dir t)
+                       (make-temp-file (expand-file-name ".build-" dir) t)))
+           (source (expand-file-name (file-name-nondirectory
+                                      (cmdr-theme--compiled-file theme))
+                                     tmp)))
+      (unwind-protect
+          (progn
+            (cmdr-theme--build-theme theme)
+            (with-temp-file source
+              (insert (format ";;; %s --- generated by cmdr-theme -*- lexical-binding: t; -*-\n"
+                              (file-name-nondirectory source))
+                      ";;; Code:\n")
+              (let ((print-length nil)
+                    (print-level nil))
+                (seq-do (lambda (form) (prin1 form (current-buffer)) (insert "\n"))
+                        (cmdr-theme--compiled-forms theme))))
+            (let ((byte-compile-warnings nil)
+                  (byte-compile-verbose nil))
+              (unless (byte-compile-file source)
+                (error "Could not compile %s" source)))
+            (rename-file source (cmdr-theme--compiled-file theme) t)
+            (rename-file (concat source "c") (cmdr-theme--compiled-file theme t) t)
+            (cmdr-theme--compiled-file theme t))
+        (delete-directory tmp t)))))
+
+(defun cmdr-theme--compile-form (theme)
+  "Return the form a subprocess evaluates to compile THEME."
+  `(progn
+     (setq load-path ',load-path)
+     (setq cmdr-theme-default-theme ',theme)
+     (setq cmdr-theme-compile-directory ,cmdr-theme-compile-directory)
+     (setq cmdr-theme-modus-deuteranopia ,cmdr-theme-modus-deuteranopia)
+     (setq cmdr-theme-modus-palette-overrides
+           ',cmdr-theme-modus-palette-overrides)
+     (require 'cmdr-theme)
+     (cmdr-theme-compile-theme ',theme)))
+
+(defun cmdr-theme--compile-sentinel (process _event)
+  "Report the result of the compile PROCESS once it exits."
+  (unless (process-live-p process)
+    (setq cmdr-theme--compile-process nil)
+    (message (if (eql 0 (process-exit-status process))
+                 "cmdr-theme: compiled theme updated"
+               "cmdr-theme: compiling theme failed; see *cmdr-theme-compile*"))))
+
+;;;###autoload
+(defun cmdr-theme-compile-now (&optional synchronously)
+  "Regenerate the compiled copy of `cmdr-theme-default-theme'.
+It runs in a background Emacs subprocess so the session never blocks;
+with prefix argument SYNCHRONOUSLY, run in this Emacs and wait.  Do
+nothing when a compile is already running."
+  (interactive "P")
+  (when-let* ((theme cmdr-theme-default-theme))
+    (cond
+     (synchronously
+      (cmdr-theme-compile-theme theme))
+     ((process-live-p cmdr-theme--compile-process)
+      nil)
+     (t
+      (setq cmdr-theme--compile-process
+            (make-process
+             :name "cmdr-theme-compile"
+             :buffer (get-buffer-create "*cmdr-theme-compile*")
+             :command (list (expand-file-name invocation-name invocation-directory)
+                            "-Q" "--batch" "--eval"
+                            (prin1-to-string (cmdr-theme--compile-form theme)))
+             :noquery t
+             :sentinel #'cmdr-theme--compile-sentinel))))))
+
+(defun cmdr-theme--schedule-compile ()
+  "Regenerate the compiled theme once Emacs has been idle for a while."
+  (unless (or (timerp cmdr-theme--compile-timer)
+              (process-live-p cmdr-theme--compile-process))
+    (setq cmdr-theme--compile-timer
+          (run-with-idle-timer cmdr-theme-compile-delay nil
+                               #'cmdr-theme--run-scheduled-compile))))
+
+(defun cmdr-theme--run-scheduled-compile ()
+  "Clear the compile timer and start `cmdr-theme-compile-now'."
+  (setq cmdr-theme--compile-timer nil)
+  (cmdr-theme-compile-now))
+
+(defun cmdr-theme--load-compiled (theme)
+  "Enable the compiled copy of THEME and return non-nil, or return nil.
+The copy is rejected when it is missing, unreadable, or its key no longer
+matches `cmdr-theme--compiled-key'; a rejected copy is forgotten."
+  (let ((name (cmdr-theme--compiled-name theme))
+        (elc (cmdr-theme--compiled-file theme t)))
+    (when (file-exists-p elc)
+      (condition-case err
+          (progn
+            (load elc nil t t)
+            (cond
+             ((equal (get name 'cmdr-theme-key) (cmdr-theme--compiled-key theme))
+              (seq-do #'disable-theme (remq name (copy-sequence custom-enabled-themes)))
+              (enable-theme name)
+              (when (boundp 'modus-themes-after-load-theme-hook)
+                (run-hooks 'modus-themes-after-load-theme-hook))
+              t)
+             (t
+              (setq custom-known-themes (delq name custom-known-themes))
+              (put name 'theme-settings nil)
+              nil)))
+        (error
+         (message "cmdr-theme: ignoring compiled theme: %s" (error-message-string err))
+         nil)))))
+
 ;;;###autoload
 (defun cmdr-theme-apply-default-theme ()
   "Apply Modus options and load `cmdr-theme-default-theme'.
 Lazy-loads `modus-themes' only when `cmdr-theme-default-theme' is a
-Modus theme.  When `cmdr-theme-default-theme' is nil, do nothing."
+Modus theme.  With `cmdr-theme-compile', prefer a fresh compiled copy,
+which needs no `modus-themes' at all; otherwise build the theme and
+schedule the copy to be regenerated.  When `cmdr-theme-default-theme' is
+nil, do nothing."
   (interactive)
   (when-let* ((theme cmdr-theme-default-theme))
-    (if (and (cmdr-theme--modus-theme-p theme)
-             (require 'modus-themes nil t)
-             (fboundp 'modus-themes-select))
-        (progn
-          (cmdr-theme--save-and-set 'modus-themes-deuteranopia
-                                    cmdr-theme-modus-deuteranopia)
-          (when cmdr-theme-modus-palette-overrides
-            (cmdr-theme--save-and-set 'modus-themes-common-palette-overrides
-                                      cmdr-theme-modus-palette-overrides))
-          (modus-themes-select theme))
-      (load-theme theme t))))
+    (unless (and cmdr-theme-compile (cmdr-theme--load-compiled theme))
+      (cmdr-theme--build-theme theme)
+      (when cmdr-theme-compile
+        (cmdr-theme--schedule-compile)))))
 
 ;;;; Lucid Xresources synchronization
 
@@ -401,25 +615,33 @@ non-nil when the process started."
           t)
       (error nil))))
 
+(defun cmdr-theme--lucid-payload ()
+  "Return the Xresources string for the active theme, or nil.
+A compiled theme carries its own payload, so `modus-themes' is not needed;
+otherwise use it only when it is already loaded."
+  (or (seq-some (lambda (theme) (get theme 'cmdr-theme-xresources))
+                custom-enabled-themes)
+      (when (and (featurep 'modus-themes)
+                 (fboundp 'modus-themes-get-current-theme))
+        (cmdr-theme--lucid-xresources (modus-themes-get-current-theme)))))
+
 ;;;###autoload
 (defun cmdr-theme-sync-lucid-menu (&optional frame force)
   "Update Xresources for Lucid menus using the active Modus theme palette.
-Only acts on Lucid builds when `modus-themes' is already loaded and an
-X11 graphical frame is active (either FRAME, or any live frame when
-FRAME is nil).  Does not load `modus-themes'.  When FORCE is non-nil (or
+Only acts on Lucid builds when an X11 graphical frame is active (either
+FRAME, or any live frame when FRAME is nil) and a palette is available: a
+compiled theme's own, or that of `modus-themes' when already loaded.  Does
+not load `modus-themes'.  When FORCE is non-nil (or
 when called interactively), re-merges even if the Xresources payload for
 the display is unchanged."
   (interactive (list nil t))
   (when (and cmdr-theme-lucid-menu-colors
-             (eq (cmdr-theme--toolkit) 'lucid)
-             (featurep 'modus-themes)
-             (fboundp 'modus-themes-get-current-theme))
+             (eq (cmdr-theme--toolkit) 'lucid))
     (let* ((frames (if frame
                        (when (cmdr-theme--x11-graphic-frame-p frame)
                          (list frame))
                      (seq-filter #'cmdr-theme--x11-graphic-frame-p (frame-list))))
-           (theme (and frames (modus-themes-get-current-theme)))
-           (xresources (and theme (cmdr-theme--lucid-xresources theme)))
+           (xresources (and frames (cmdr-theme--lucid-payload)))
            (xrdb (and xresources (executable-find "xrdb"))))
       (when xrdb
         (let ((displays (seq-uniq (seq-map #'cmdr-theme--frame-display frames)))

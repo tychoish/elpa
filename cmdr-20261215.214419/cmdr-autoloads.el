@@ -423,21 +423,49 @@ Use `cmdr-spec-reload' to explicitly reinstall existing specs." t)
 
 ;;; Generated autoloads from cmdr-theme.el
 
+(defvar cmdr-theme-compile nil
+"When non-nil, load a compiled copy of `cmdr-theme-default-theme'.
+The copy holds the resolved face and variable specs as literals, plus the
+Lucid Xresources payload, so enabling the theme neither loads
+`modus-themes' nor evaluates its face specs.  A missing or stale copy
+falls back to building the theme normally and is regenerated in the
+background, like `package-quickstart'.  See `cmdr-theme-compile-now'.")
+(custom-autoload 'cmdr-theme-compile "cmdr-theme" t)
 (autoload 'cmdr-theme-apply-font "cmdr-theme"
 "Apply the resolved `cmdr-theme' font to `default-frame-alist' and FRAME.
 When FRAME is nil, apply to all existing graphical frames.  Returns the
 applied font string, or nil when no font mapping is configured.
 
 (fn &optional FRAME)" t)
+(autoload 'cmdr-theme-compile-theme "cmdr-theme"
+"Build THEME and write its compiled copy to `cmdr-theme-compile-directory'.
+THEME defaults to `cmdr-theme-default-theme'.  Run in this Emacs, so this
+loads `modus-themes' here; `cmdr-theme-compile-now' does it in a
+subprocess instead.  Files are written to a temporary directory and moved
+into place, so a reader never sees a partial theme.  Return the path of
+the compiled file.
+
+(fn &optional THEME)" t)
+(autoload 'cmdr-theme-compile-now "cmdr-theme"
+"Regenerate the compiled copy of `cmdr-theme-default-theme'.
+It runs in a background Emacs subprocess so the session never blocks;
+with prefix argument SYNCHRONOUSLY, run in this Emacs and wait.  Do
+nothing when a compile is already running.
+
+(fn &optional SYNCHRONOUSLY)" t)
 (autoload 'cmdr-theme-apply-default-theme "cmdr-theme"
 "Apply Modus options and load `cmdr-theme-default-theme'.
 Lazy-loads `modus-themes' only when `cmdr-theme-default-theme' is a
-Modus theme.  When `cmdr-theme-default-theme' is nil, do nothing." t)
+Modus theme.  With `cmdr-theme-compile', prefer a fresh compiled copy,
+which needs no `modus-themes' at all; otherwise build the theme and
+schedule the copy to be regenerated.  When `cmdr-theme-default-theme' is
+nil, do nothing." t)
 (autoload 'cmdr-theme-sync-lucid-menu "cmdr-theme"
 "Update Xresources for Lucid menus using the active Modus theme palette.
-Only acts on Lucid builds when `modus-themes' is already loaded and an
-X11 graphical frame is active (either FRAME, or any live frame when
-FRAME is nil).  Does not load `modus-themes'.  When FORCE is non-nil (or
+Only acts on Lucid builds when an X11 graphical frame is active (either
+FRAME, or any live frame when FRAME is nil) and a palette is available: a
+compiled theme's own, or that of `modus-themes' when already loaded.  Does
+not load `modus-themes'.  When FORCE is non-nil (or
 when called interactively), re-merges even if the Xresources payload for
 the display is unchanged.
 

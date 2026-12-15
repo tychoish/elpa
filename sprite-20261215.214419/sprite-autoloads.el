@@ -11,6 +11,10 @@
 
 ;;; Generated autoloads from sprite.el
 
+(autoload 'sprite-state-root "sprite"
+"Return the state directory under `user-emacs-directory', with a trailing slash.
+Unlike `sprite-state-path' the result is not scoped to host or instance,
+so it suits shared files such as the package quickstart.")
 (autoload 'sprite-state-path "sprite"
 "Return full state-directory path for NAME, scoped to host and instance.
 
