@@ -590,6 +590,7 @@ Logs deregistration and delegates to `sprite-system-sync-idle-timer'.
 
 (fn FN)")
 (register-definition-prefixes "sprite-system" '("dbus-debug" "sprite-system-"))
+
 
 ;;; End of scraped data
 

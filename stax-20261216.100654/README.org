@@ -1,0 +1,385 @@
+#+TITLE: stax.el -- Curated Working Contexts and Reminders
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+=stax= is a small, deliberate focus queue for Emacs.  Park active
+working contexts in a rooted tree of stacks, attach short reminders or
+reusable actions, return to each place where you left off, receive
+opt-in inactivity or completion alerts, and export any stack as an
+editable Org capture draft or a resumable ~hitl-plan~.  Open the
+compact dashboard with ~stax-dashboard~, jump via ~stax-pick~ or
+~stax-pick-anywhere~, or open the transient menu with ~stax-dispatch~.
+
+* Contents                                                       :TOC:
+:PROPERTIES:
+:CUSTOM_ID: contents
+:END:
+- [[#overview][Overview]]
+- [[#installation][Installation]]
+  - [[#elpaish-recommended][ELPAish (Recommended)]]
+  - [[#use-package-with-vc][use-package with VC]]
+  - [[#manual-installation][Manual Installation]]
+- [[#configuration][Configuration]]
+  - [[#key-options--customization][Key Options & Customization]]
+- [[#core-workflows][Core Workflows]]
+  - [[#curating-stacks-and-entries][Curating Stacks and Entries]]
+  - [[#reminders-and-attention-tracking][Reminders and Attention Tracking]]
+  - [[#completion-adapters-and-builder-alerts][Completion Adapters and Builder Alerts]]
+  - [[#persistence-recovery-and-org-export][Persistence, Recovery, and Org Export]]
+  - [[#hitl-plans-and-agent-integrations][HITL Plans and Agent Integrations]]
+- [[#api-reference][API Reference]]
+- [[#license][License]]
+
+* Installation
+:PROPERTIES:
+:CUSTOM_ID: installation
+:END:
+
+** ELPAish (Recommended)
+:PROPERTIES:
+:CUSTOM_ID: elpaish-recommended
+:END:
+
+Add the ELPAish repository to ~package-archives~:
+
+#+BEGIN_SRC emacs-lisp
+(add-to-list 'package-archives
+             '("elpaish" . "https://tychoish.github.io/elpaish/snapshot/") t)
+(package-refresh-contents)
+#+END_SRC
+
+Install with =package-install=:
+
+#+BEGIN_SRC emacs-lisp
+(package-install 'stax)
+#+END_SRC
+
+To verify package signatures, import the ELPAish signing key:
+
+#+BEGIN_SRC emacs-lisp
+(url-copy-file "https://tychoish.github.io/elpaish/elpaish-keyring.gpg"
+               "elpaish-keyring.gpg" t)
+(package-import-keyring "elpaish-keyring.gpg")
+(setq package-check-signature t)
+#+END_SRC
+
+** use-package with VC
+:PROPERTIES:
+:CUSTOM_ID: use-package-with-vc
+:END:
+
+Requires Emacs 30+.  Installs on first load if not already present:
+
+#+BEGIN_SRC emacs-lisp
+(use-package stax
+  :vc (:url "https://github.com/tychoish/stax.el")
+  :init
+  (stax-global-mode 1))
+#+END_SRC
+
+** Manual Installation
+:PROPERTIES:
+:CUSTOM_ID: manual-installation
+:END:
+
+#+BEGIN_SRC sh
+git clone https://github.com/tychoish/stax.el ~/.emacs.d/site-lisp/stax.el
+#+END_SRC
+
+#+BEGIN_SRC emacs-lisp
+(add-to-list 'load-path "~/.emacs.d/site-lisp/stax.el")
+(require 'stax)
+#+END_SRC
+
+* Configuration
+:PROPERTIES:
+:CUSTOM_ID: configuration
+:END:
+
+Loading =stax= or =stax-global= has no global side effects.  Enable
+~stax-global-mode~ to bind =C-c ;= globally to ~stax-command-map~, apply
+~stax-global-managed-settings~, defer heavy loading until first command
+use (unless ~stax-global-eager-activate~ is non-nil), activate
+~stax-mode~ automatically, and wire optional ~mcpkit~
+integration when that feature is loaded.  Alternatively, enable
+~stax-mode~ directly to start selected-window attention tracking,
+periodic reminder evaluation, exit flushing via ~kill-emacs-hook~, and
+configured completion adapters without the global keymap wrapper.
+
+#+BEGIN_SRC emacs-lisp
+(use-package stax
+  :ensure t
+  :init
+  (setq stax-auto-persist t
+        stax-save-idle-delay 1.5
+        stax-attention-save-threshold 30
+        stax-dashboard-use-side-window t
+        stax-dashboard-side 'right
+        stax-dashboard-window-width 44
+        stax-dashboard-hide-mode-line t
+        stax-dashboard-no-other-window t
+        stax-dashboard-auto-hide-delay 10
+        stax-reminder-poll-interval 60
+        stax-reminder-min-repeat-interval 900
+        stax-enable-compilation-adapter t
+        stax-enable-asq-adapter t
+        stax-enable-agent-turn-adapter nil
+        stax-export-redact-ephemeral-paths t)
+  (stax-global-mode 1))
+#+END_SRC
+
+** Key Options & Customization
+:PROPERTIES:
+:CUSTOM_ID: key-options--customization
+:END:
+
+- ~stax-state-file~: Explicit state file path.  When nil, uses
+  ~sprite-state-path~ when available or ~locate-user-emacs-file~.
+
+- ~stax-global-eager-activate~: When non-nil, ~stax-global-mode~ loads
+  ~stax~ and enables ~stax-mode~ immediately; when nil (default), waits
+  until the first stax command runs.
+
+- ~stax-global-managed-settings~: Alist of ~(SYMBOL . VALUE)~ defaults
+  applied when ~stax-global-mode~ is enabled and restored when disabled.
+  Defaults to ~((popper-reference-buffers . (stax-dashboard-mode)))~.
+
+- ~stax-global-merge-settings~: List of symbols in
+  ~stax-global-managed-settings~ (by default
+  ~(popper-reference-buffers)~) whose items are merged via ~add-to-list~
+  instead of replacing existing entries, and removed cleanly on disable.
+
+- ~stax-global-register-mcp~: Register the ~stax~ MCPkit service when
+  ~mcpkit~ is loaded.
+
+- ~stax-auto-persist~: Automatically load saved state on first use and
+  schedule idle-debounced atomic writes.
+
+- ~stax-attention-save-threshold~: Minimum seconds between attention
+  timestamps before scheduling a disk save.
+
+- ~stax-quiet-hours~ / ~stax-quiet-predicate~: Suppress reminder
+  delivery during quiet hours.
+
+- ~stax-use-unicode-icons~ / ~stax-use-nerd-icons~: Control compact
+  dashboard status markers; plain ASCII markers are always supported.
+
+- ~stax-dashboard-side~ / ~stax-dashboard-toggle-side~ /
+  ~stax-dashboard-set-side~: Choose whether the =*stax*= side window
+  opens on the ~left~ or ~right~ (default ~right~), and flip sides
+  interactively with immediate redisplay.
+
+- ~stax-dashboard-hide-mode-line~: When non-nil (default), hide
+  ~mode-line-format~ in the =*stax*= dashboard buffer.
+
+- ~stax-dashboard-no-other-window~: When non-nil (default), mark the
+  =*stax*= side window with ~no-other-window~ so ~other-window~ (=C-x o=)
+  skips it.
+
+- ~stax-dashboard-auto-hide-delay~: Seconds (default ~10~; ~nil~
+  disables) before an unselected =*stax*= dashboard window hides itself.
+  If =*stax*= is currently selected when the timer fires, the timer
+  re-arms instead of closing the pane underfoot.
+
+- ~popper~ compatibility: When ~popper-display-control~ is ~nil~
+  and ~stax-dashboard-mode~ is listed in
+  ~popper-reference-buffers~, ~stax-ui-show-dashboard~ keeps its
+  ~display-buffer-in-side-window~ placement, ~no-other-window~ parameter,
+  and hidden mode line while ~popper~ tracks =*stax*= in
+  ~popper-open-popup-alist~ / ~popper-buried-popup-alist~ so it can be
+  toggled, hidden, or cycled.
+
+- ~stax-enable-agent-turn-adapter~: Disabled by default so individual
+  agent turns are not conflated with whole queued tasks.
+
+* Core Workflows
+:PROPERTIES:
+:CUSTOM_ID: core-workflows
+:END:
+
+** Curating Stacks and Entries
+:PROPERTIES:
+:CUSTOM_ID: curating-stacks-and-entries
+:END:
+
+- ~stax-add-current~: Add the current buffer and point to the active
+  stack (Root by default; use =C-u= to select another stack).
+
+- ~stax-create-stack~: Create a child stack under the active stack.
+  Child stacks are permanent structural members of their parent so
+  sub-stacks cannot be orphaned.
+
+- ~stax-pick~ / ~stax-pick-anywhere~: Pick an entry in the current stack
+  (stepping into child stacks without flattening) or search across all
+  stacks grouped by path via ~annotated-completing-read~.
+
+- ~stax-dispatch~: Transient dispatch menu bound to =?= in
+  ~stax-command-map~ and the dashboard.
+
+- ~stax-dashboard~: Open the compact =*stax*= tree buffer (=RET= visit,
+  =a= annotate, =b= rebind, =d= remove entry, =x= toggle done, =v=
+  toggle done visibility, =c= child stack, =s= select stack, =S= toggle
+  side, =u=/=^= parent stack, =M-p=/=M-n= reorder, =r= reminder, =z=
+  snooze, =e= Org export, =h= HITL plan, =j= enqueue ASQ, =w= run
+  workflow, =?= menu, =g= refresh, =q= quit).
+
+** Reminders and Attention Tracking
+:PROPERTIES:
+:CUSTOM_ID: reminders-and-attention-tracking
+:END:
+
+Attention updates only when a buffer enters the selected window; listing
+buffers, refreshing the dashboard, or background process output never
+resets inactivity timers.  Switching away from a tracked buffer saves
+its updated point and location, while ~stax-attention-save-threshold~
+prevents excessive disk writes on rapid buffer switching.
+
+Per-entry reminders are opt-in (~:cadence~, ~:inactivity~, and
+~:completed~ age).  Alerts pass ~:id~, ~:buffer~, and ~:mode~ to
+~alert~, allowing notification replacement and visibility rules.  Multiple
+due reasons on an entry coalesce into one alert, repeats are
+rate-limited, and system sleep/wake (via optional ~sprite-system~ hooks)
+suppresses post-wake bursts to at most one summary.
+
+** Completion Adapters and Builder Alerts
+:PROPERTIES:
+:CUSTOM_ID: completion-adapters-and-builder-alerts
+:END:
+
+- *Compilation*: Hooks ~compilation-start-hook~ and
+  ~compilation-finish-functions~, assigning per-run generation IDs so
+  reruns reset status and repeated reports do not duplicate alerts.
+  When using =builder-mode=, immediate compilation finish alerts are
+  already handled by ~builder-mode-enable-finish-alerts~; configure
+  stax's ~:completed~ reminder age for a delayed, membership-aware
+  reminder if a finished compilation buffer remains parked.
+- *Agent Shell Queue & Workflows*: Hooks
+  ~agent-shell-queue-item-done-hook~ and provides ~stax-enqueue-asq~ and
+  ~stax-dispatch-workflow~ to push parked contexts into queued prompts or
+  registered workflows.
+- *Agent Shell turns*: Opt-in via ~stax-enable-agent-turn-adapter~ or
+  ~stax-attach-agent-turn-buffer~, and cleans up subscriptions on buffer
+  kill or ~stax-mode~ disable.
+- *Magit Dash CI*: ~magit-dash-gh-ci~ currently caches CI state
+  internally without a public per-run transition hook.  Custom providers
+  can integrate through ~stax-register-completion-provider~ and
+  ~stax-record-completion~.
+
+** Persistence, Recovery, and Org Export
+:PROPERTIES:
+:CUSTOM_ID: persistence-recovery-and-org-export
+:END:
+
+State is stored as pure Lisp data (never evaluated) using atomic
+temp-file replacement and flushed on Emacs exit when ~stax-mode~ is
+active.  Unsupported future store versions or write failures never
+overwrite a good state file.  Targets capture ~:org-id~ / heading and
+~mailx~ message IDs when available; missing files or killed ephemeral
+buffers remain visible as ~unavailable~ until retried or rebound (=b=).
+
+~stax-export-capture~ prepares an editable ~org-capture~ draft
+preserving stack headings, annotations, and portable ~id:~, ~file:~, and
+~mailx:~ links while marking ~[session-local]~ and ~[unavailable]~ items.
+Ephemeral paths (such as =/tmp/=) are redacted by default unless
+~:include-sensitive~ is non-nil.  Export never detaches or removes
+source stacks.
+
+** HITL Plans and Agent Integrations
+:PROPERTIES:
+:CUSTOM_ID: hitl-plans-and-agent-integrations
+:END:
+
+- *HITL plans (~stax-hitl~)*: Attach pure-data actions with
+  ~stax-add-entry-action~ and stage a stack into a resumable ~hitl-plan~
+  via ~stax-export-hitl-plan~.  Supports queueable ~review~, ~annotate~,
+  ~set-status~, ~mark-done~, ~compile~, ~workflow~, ~prompt~, and manual ~remove-entry~
+  operations, preserving per-entry action filters.
+- *MCPkit service (~stax-mcp~)*: Call ~stax-mcp-register~ or
+  ~stax-mcp-start~ to expose ~stax_list_stacks~, ~stax_list_entries~,
+  ~stax_get_entry~, ~stax_add_entry~, ~stax_create_stack~,
+  ~stax_annotate~, ~stax_set_status~, ~stax_snooze~,
+  ~stax_remove_entry~, ~stax_record_completion~, ~stax_export_org~, and
+  ~stax_export_hitl_plan~ on port 8765.
+
+Agents can use HITL's ~plan_create~ with =domain: "stax"= and explicit
+=targets: [{"entry_id": "..."}]= after ~stax-mcp-register~.  Stax captures
+the entry's label, stack, and place on the server.  Caller-supplied place
+data is rejected.  Removed entries or changes to place identity require
+a new plan; ordinary cursor movement doesn't invalidate a proposal.
+Each operation applies to every selected target, so use separate plans
+for different actions on different entries.
+
+The ~workflow~ operation takes a registered =workflow= name, an explicit
+agent-shell =buffer= name, and an =arguments= object containing template
+values.  Load =agent-shell-workflow= and supply required arguments before
+creating the plan.  For example:
+
+#+BEGIN_EXAMPLE
+{
+  "domain": "stax",
+  "targets": [{"entry_id": "entry-id-from-stax"}],
+  "ops": [{
+    "op": "workflow",
+    "args": {
+      "workflow": "investigate",
+      "buffer": "*agent-shell-project*",
+      "arguments": {"task": "Explain the failing test"}
+    }
+  }]
+}
+#+END_EXAMPLE
+
+The workflow name and template values must match a workflow registered
+in your configuration.  The ~prompt~ operation takes explicit =prompt=
+text and a destination =buffer=, and requires =agent-shell-queue= to be
+loaded.  Neither action infers a task from an entry's annotation.
+
+Creating the plan doesn't dispatch work.  HITL's configured execution
+policy controls approval.  Executing ~workflow~ submits the registered
+workflow in the entry's working directory.  Executing ~prompt~ creates
+a tracked, runnable ASQ item through the queue's core API.  The HITL
+proposal provides the review boundary. For agent-authored work that
+hasn't been authorized, use ASQ's separate ~asq_propose~ tool with an
+explicit prompt, buffer, request ID, and optional
+={"provider":"stax","entry_ids":["ENTRY-ID"]}= source reference.
+ASQ holds it for interactive human release in its queue UI; ordinary
+~asq_enqueue~ and a reviewed HITL ~prompt~ remain runnable submissions.
+A completed HITL dispatch step means work was handed
+off, not that the agent finished.  Stax's ASQ completion adapter still
+observes matching shell entries rather than attributing tasks to source
+files.
+
+* API Reference
+:PROPERTIES:
+:CUSTOM_ID: api-reference
+:END:
+
+| Symbol                              | Kind        | Purpose                                      |
+|-------------------------------------+-------------+----------------------------------------------|
+| [[#curating-stacks-and-entries][~stax-add-current~]]                  | Command     | Add current buffer and place to stack        |
+| [[#curating-stacks-and-entries][~stax-pick~]]                         | Command     | Pick and restore an entry via ACR            |
+| [[#curating-stacks-and-entries][~stax-pick-anywhere~]]                | Command     | Pick an entry across all stacks              |
+| [[#curating-stacks-and-entries][~stax-dashboard~]]                    | Command     | Open the compact =*stax*= dashboard          |
+| [[#curating-stacks-and-entries][~stax-dispatch~]]                     | Transient   | Open the transient dispatch menu             |
+| [[#curating-stacks-and-entries][~stax-create-stack~]]                 | Command     | Create a permanently attached child stack    |
+| [[#curating-stacks-and-entries][~stax-select-stack~]]                 | Command     | Select active stack context                  |
+| [[#curating-stacks-and-entries][~stax-annotate~]]                     | Command     | Edit an entry annotation                     |
+| [[#curating-stacks-and-entries][~stax-remove~]]                       | Command     | Remove an entry by ID                        |
+| [[#persistence-recovery-and-org-export][~stax-export-capture~]]               | Command     | Export stack subtree as Org capture draft    |
+| [[#hitl-plans-and-agent-integrations][~stax-export-hitl-plan~]]             | Command     | Stage a stack as a resumable HITL plan       |
+| [[#hitl-plans-and-agent-integrations][~stax-mcp-start~]]                    | Command     | Start the ~stax~ MCPkit service              |
+| [[#configuration][~stax-global-mode~]]                  | Global mode | Install =C-c ;= keymap, settings, and wiring |
+| [[#configuration][~stax-mode~]]                         | Minor mode  | Enable attention, reminders, and adapters    |
+| [[#completion-adapters-and-builder-alerts][~stax-record-completion~]]            | Function    | Record a deduplicated completion event       |
+| [[#completion-adapters-and-builder-alerts][~stax-register-completion-provider~]] | Function    | Register an external completion provider     |
+
+* License
+:PROPERTIES:
+:CUSTOM_ID: license
+:END:
+
+GPL-3.0-or-later.  See [[file:LICENSE][LICENSE]].
