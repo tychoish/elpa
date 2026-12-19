@@ -1,0 +1,85 @@
+#+TITLE: Interactive Sprite Dashboard
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+=sprite-list.el= provides an interactive, tabulated-list dashboard buffer
+for observing and administering Emacs instances across the system.
+Running ~sprite-list~ opens =*sprite-list*= displaying:
+
+- The current Emacs instance (~self~)
+- Managed sprites belonging to the current instance
+- Sprites owned by other parent daemons (~oth~, =daemon:<parent>=)
+- Externally managed Emacs daemons (~ext~) and standalone Emacs
+  processes (~proc~), visually distinguished with ~sprite-list-external~ /
+  ~sprite-list-other-daemon~ faces
+
+Managed lifecycle commands (create, stop, restart, decommission, reset,
+wipe) operate only on sprites owned by the current instance; external
+Emacs instances reject destructive lifecycle actions while supporting
+inspection (~i~), health checks (~p~), and opening GUI (~f~) or terminal
+(~t~ / ~T~) frames.
+
+* Keybindings in sprite-list-mode
+:PROPERTIES:
+:CUSTOM_ID: keybindings-in-sprite-list-mode
+:END:
+
+| Key   | Command                                 | Description                                               |
+|-------+-----------------------------------------+-----------------------------------------------------------|
+| ~c~   | ~sprite-list-create~                    | Prompt for a name and spawn a new sprite daemon           |
+| ~S~   | ~sprite-list-start-sprites~             | Start N worker sprites                                    |
+| ~d~   | ~sprite-list-decommission~              | Mark the managed sprite at point decommissioned           |
+| ~r~   | ~sprite-list-restart~                   | Terminate and respawn the managed sprite at point         |
+| ~R~   | ~sprite-list-restart-all~               | Restart all running managed sprites                       |
+| ~s~   | ~sprite-list-stop~                      | Stop the managed sprite daemon process                    |
+| ~p~   | ~sprite-list-check~                     | Probe whether the instance at point is running            |
+| ~f~   | ~sprite-list-open-frame~                | Open a GUI frame connected to the instance at point       |
+| ~t~   | ~sprite-list-open-terminal-frame~       | Open a terminal frame using ~sprite-terminal-default-config~ |
+| ~T~   | ~sprite-list-open-terminal-frame-choose~ | Choose a config from ~sprite-terminal-configs~ and open a TTY frame |
+| ~o~   | ~sprite-list-open-log~                  | Open the IPC communication log buffer                     |
+| ~i~   | ~sprite-list-info~                      | Display detailed diagnostic metadata for entry at point   |
+| ~lr~  | ~sprite-list-filter-role~               | Filter by role (~all~, ~managed~, ~daemons~, ~sprites~, ~external~) |
+| ~lp~  | ~sprite-list-filter-daemon~             | Filter to a specific parent daemon and its sprites        |
+| ~ls~  | ~sprite-list-filter-status~             | Filter by status (~all~, ~running~, ~stopped~)            |
+| ~lc~  | ~sprite-list-clear-filters~             | Clear all role, daemon, and status filters                |
+| ~ld~  | ~sprite-list-toggle-decommissioned~     | Toggle display of decommissioned sprites                  |
+| ~g~   | ~sprite-list-refresh~                   | Re-discover instances and refresh buffer contents         |
+| ~m~   | ~sprite-list-menu~                      | Open transient action menu for the entry at point         |
+
+* Terminal Frame Configuration
+:PROPERTIES:
+:CUSTOM_ID: terminal-frame-configuration
+:END:
+
+Terminal frames run ~emacsclient --tty~ inside a configured terminal
+emulator window.  Customize ~sprite-terminal-configs~ (an alist mapping
+preset names such as ~"ghostty"~, ~"alacritty"~, ~"kitty"~, ~"wezterm"~,
+and ~"xterm"~ to command specs or generator functions) and
+~sprite-terminal-default-config~.
+
+Command lists in ~sprite-terminal-configs~ splice ~:address~ with the
+appropriate ~--server-file~ or ~--socket-name~ arguments and expand ~%n~
+(target name), ~%t~ (title from ~sprite-terminal-title-format~), ~%f~
+(address flag), and ~%s~ (socket/server-file value).
+
+* Key Functions and Options
+:PROPERTIES:
+:CUSTOM_ID: key-functions-and-options
+:END:
+
+- [[file:api.org::#sprite-list][~sprite-list~]]: Open the interactive sprite dashboard buffer.
+- [[file:api.org::#sprite-list-mode][~sprite-list-mode~]]: Major mode for the sprite list overview buffer.
+- [[file:api.org::#sprite-list-refresh][~sprite-list-refresh~]]: Refresh daemon statuses in the active list.
+- [[file:api.org::#sprite-list-info][~sprite-list-info~]]: Show detailed diagnostic metadata for daemon at point.
+- [[file:api.org::#sprite-list-mode-map][~sprite-list-mode-map~]]: Keymap bound in the sprite list buffer.
+
+* Reference
+:PROPERTIES:
+:CUSTOM_ID: reference
+:END:
+
+See the [[file:api.org][Sprite API Reference]] for all interactive commands.

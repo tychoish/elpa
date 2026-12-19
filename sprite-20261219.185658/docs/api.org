@@ -1,0 +1,906 @@
+#+TITLE: Sprite API Reference
+#+OPTIONS: toc:3 num:nil
+
+API documentation for the entire =sprite= package, generated from docstrings.
+
+* API Reference
+#+BEGIN_SRC emacs-lisp :results output raw :exports none
+  (require 'org-docsgen)
+  (let ((base (expand-file-name ".." default-directory)))
+    (org-docsgen-run
+     :el-files
+     (delq nil
+           (mapcar (lambda (f) (expand-file-name f base))
+                   '("sprite.el"
+                     "sprite-direct.el"
+                     "sprite-fleet.el"
+                     "sprite-future.el"
+                     "sprite-heartbeat.el"
+                     "sprite-list.el"
+                     "sprite-system.el")))
+     :scope 'exported
+     :include-kinds '(variables customs)
+     :namespace "sprite"
+     :section-style 'triple-semi
+     :link-style 'org
+     :group-by '("sprite"
+                 "sprite-direct"
+                 "sprite-fleet"
+                 "sprite-future"
+                 "sprite-heartbeat"
+                 "sprite-list"
+                 "sprite-system")))
+#+END_SRC
+
+#+RESULTS:
+** sprite
+
+**** [[file:../sprite.el::44][server-use-tcp]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: server-use-tcp
+:END:
+
+If non-nil, use TCP sockets instead of local sockets.
+
+**** [[file:../sprite.el::45][server-socket-dir]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: server-socket-dir
+:END:
+
+The directory in which to place the server socket. If local sockets are not supported, this is nil.
+
+*** Instance Identity And State Paths
+
+**** [[file:../sprite.el::55][sprite-instance-id]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-instance-id
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::62][sprite-cli-instance-id]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-cli-instance-id
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::65][sprite-resolve-instance-id]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-resolve-instance-id
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::81][sprite-instance-name]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-instance-name
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** TODO [[file:../sprite.el::90][sprite-system-name]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-name
+:END:
+
+*no docstring*
+
+**** [[file:../sprite.el::93][sprite-conf-host-and-instance]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-conf-host-and-instance
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::100][sprite-state-file-prefix]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-state-file-prefix
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::116][sprite-state-root]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-state-root
+:END:
+
+Return the state directory under ~user-emacs-directory~, with a trailing slash. Unlike [[#sprite-state-path][~sprite-state-path~]] the result is not scoped to host or instance, so it suits shared files such as the package quickstart.
+
+**** [[file:../sprite.el::124][sprite-state-path]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-state-path
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+*** Identity
+
+**** [[file:../sprite.el::174][sprite-state-directory]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-state-directory
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::181][sprite-conf-state-path]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-conf-state-path
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite.elc"
+
+**** [[file:../sprite.el::188][sprite-startup-operations]] :option:
+:PROPERTIES:
+:CUSTOM_ID: sprite-startup-operations
+:END:
+
+Operations run during startup, in order. Each entry is one of: FUNCTION                      called with no arguments if nilary, otherwise with the startup argument (1) (:mode SYMBOL)                enable a global mode (:op FN [:args LIST] [:name STRING]) call FN with only :args (none by default) (:form FORM :name STRING)     evaluate FORM with lexical binding; :name is required for error reports Mode entries are also audited by ~sprite-state-reload~.
+
+**** [[file:../sprite.el::209][sprite-first-frame-operations]] :option:
+:PROPERTIES:
+:CUSTOM_ID: sprite-first-frame-operations
+:END:
+
+Legacy list of operations previously run after the first frame. This option does not schedule operations; callers decide how to run it. New configurations should use [[#sprite-startup-operations][~sprite-startup-operations~]].
+
+** sprite-direct
+
+**** [[file:../sprite-direct.el::73][server-socket-dir]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: server-socket-dir
+:END:
+
+The directory in which to place the server socket. If local sockets are not supported, this is nil.
+
+**** [[file:../sprite-direct.el::74][server-auth-dir]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: server-auth-dir
+:END:
+
+Directory for server authentication files. We only use this if [[#server-use-tcp][~server-use-tcp~]] is non-nil. Otherwise we use [[#server-socket-dir][~server-socket-dir~]].
+
+NOTE: On FAT32 filesystems, directories are not secure; files can be read and modified by any user or process. It is strongly suggested to set ~server-auth-dir~ to a directory residing in a NTFS partition instead.
+
+*** Timeout And Interval Configuration
+
+**** [[file:../sprite-direct.el::78][sprite-direct-blocking-timeout]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-blocking-timeout
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::82][sprite-direct-yield-interval]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-yield-interval
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::86][sprite-direct-async-check-interval]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-async-check-interval
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+*** Connection Context
+
+**** TODO [[file:../sprite-direct.el::238][sprite-direct-conn]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-conn
+:END:
+
+*no docstring*
+
+**** [[file:../sprite-direct.el::247][sprite-direct-open]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-open
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::259][with-sprite-direct]]
+:PROPERTIES:
+:CUSTOM_ID: with-sprite-direct
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+*** Blocking Evaluation
+
+**** [[file:../sprite-direct.el::323][sprite-direct-eval-blocking]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-eval-blocking
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::346][sprite-direct-call-and-read]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-call-and-read
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+*** Non-Blocking Evaluation (Promise)
+
+**** TODO [[file:../sprite-direct.el::366][sprite-direct-promise]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise
+:END:
+
+*no docstring*
+
+**** [[file:../sprite-direct.el::400][sprite-direct-eval-non-blocking]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-eval-non-blocking
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::424][sprite-direct-promise-pending-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise-pending-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::428][sprite-direct-promise-resolved-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise-resolved-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::432][sprite-direct-promise-rejected-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise-rejected-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::438][sprite-direct-promise-wait]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise-wait
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::450][sprite-direct-promise-then]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-promise-then
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+*** Helper Operations
+
+**** [[file:../sprite-direct.el::473][sprite-direct-list-buffers]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-list-buffers
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::477][sprite-direct-insert-into-buffer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-insert-into-buffer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::487][sprite-direct-with-current-buffer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-with-current-buffer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::500][sprite-direct-read-buffer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-read-buffer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+**** [[file:../sprite-direct.el::511][sprite-direct-value-of-symbol]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-value-of-symbol
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+*** Tcp Server File Utility
+
+**** [[file:../sprite-direct.el::519][sprite-direct-read-tcp-server-file]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-direct-read-tcp-server-file
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-direct.elc"
+
+** sprite-fleet
+
+*** Structs And Types
+
+**** TODO [[file:../sprite-fleet.el::56][sprite-fleet-handle]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-handle
+:END:
+
+*no docstring*
+
+*** Predicates
+
+**** [[file:../sprite-fleet.el::83][sprite-fleet-running-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-running-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::87][sprite-fleet-paused-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-paused-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::91][sprite-fleet-canceled-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-canceled-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::95][sprite-fleet-completed-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-completed-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::99][sprite-fleet-progress]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-progress
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::105][sprite-future-fleet-handle]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-fleet-handle
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+*** Flow Control Operations
+
+**** [[file:../sprite-fleet.el::268][sprite-fleet-cancel]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-cancel
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::293][sprite-fleet-pause]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-pause
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::304][sprite-fleet-resume]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-resume
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::311][sprite-fleet-wait]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-wait
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+*** High-Level Combinators
+
+**** [[file:../sprite-fleet.el::322][sprite-fleet-pool]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-pool
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::390][sprite-fleet-map]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-map
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::415][sprite-fleet-each]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-each
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::434][sprite-fleet-mapcar]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-mapcar
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+*** Legacy Sprites & Let Combinators
+
+**** [[file:../sprite-fleet.el::460][sprite-fleet-mapcar-sprites]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-mapcar-sprites
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::469][sprite-fleet-mapc]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-mapc
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::477][sprite-fleet-let]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-let
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+*** Gen.El Reactor Integration
+
+**** [[file:../sprite-fleet.el::497][gen-reactor-dispatch]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-dispatch
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::500][gen-reactor-cancel]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-cancel
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::503][gen-reactor-concurrency]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-concurrency
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** TODO [[file:../sprite-fleet.el::506][sprite-fleet-reactor]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-reactor
+:END:
+
+*no docstring*
+
+**** [[file:../sprite-fleet.el::517][sprite-fleet-reactor-create]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-fleet-reactor-create
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::545][gen-reactor-concurrency]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-concurrency
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::549][gen-reactor-dispatch]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-dispatch
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+**** [[file:../sprite-fleet.el::577][gen-reactor-cancel]]
+:PROPERTIES:
+:CUSTOM_ID: gen-reactor-cancel
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-fleet.elc"
+
+** sprite-future
+
+*** Struct
+
+**** TODO [[file:../sprite-future.el::50][sprite-future]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future
+:END:
+
+*no docstring*
+
+*** Predicates
+
+**** [[file:../sprite-future.el::62][sprite-future-pending-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-pending-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::66][sprite-future-resolved-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-resolved-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::70][sprite-future-rejected-p]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-rejected-p
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+*** Settling And Callback Chaining
+
+**** [[file:../sprite-future.el::116][sprite-future-then]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-then
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::148][sprite-future-wait]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-wait
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::161][sprite-future-cancel]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-cancel
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+*** Entry Point
+
+**** [[file:../sprite-future.el::227][sprite-future-eval]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-eval
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::257][with-sprite-async]]
+:PROPERTIES:
+:CUSTOM_ID: with-sprite-async
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+*** Async/Await
+
+**** TODO [[file:../sprite-future.el::281][sprite-future-rejected]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-rejected
+:END:
+
+*no docstring*
+
+**** [[file:../sprite-future.el::288][sprite-future-async-defun]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-async-defun
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+**** [[file:../sprite-future.el::301][sprite-future-await]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-future-await
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-future.elc"
+
+** sprite-heartbeat
+
+*** Parent-Side Primitives
+
+**** [[file:../sprite-heartbeat.el::32][sprite-heartbeat-defhandler]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-heartbeat-defhandler
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-heartbeat.elc"
+
+*** Sprite-Side Primitives
+
+**** [[file:../sprite-heartbeat.el::49][sprite-heartbeat-parent-socket-name]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-heartbeat-parent-socket-name
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-heartbeat.elc"
+
+**** [[file:../sprite-heartbeat.el::57][sprite-heartbeat-send]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-heartbeat-send
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-heartbeat.elc"
+
+** sprite-list
+
+*** [[file:../sprite-list.el::234][sprite-list-mode-map]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-mode-map
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::263][sprite-list-mode]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-mode
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::279][sprite-list-refresh]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-refresh
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::291][sprite-list-info-map]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-info-map
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::314][sprite-list-info]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-info
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::351][sprite-list]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+(fn)
+
+*** [[file:../sprite-list.el::403][sprite-list-create]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-create
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::409][sprite-list-start-sprites]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-start-sprites
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::415][sprite-list-decommission]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-decommission
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::423][sprite-list-toggle-decommissioned]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-toggle-decommissioned
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::431][sprite-list-reset]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-reset
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::441][sprite-list-wipe]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-wipe
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::452][sprite-list-wipe-decommissioned]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-wipe-decommissioned
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::458][sprite-list-restart]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-restart
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::464][sprite-list-restart-all]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-restart-all
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::470][sprite-list-stop]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-stop
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::476][sprite-list-open-log]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-open-log
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::484][sprite-list-check]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-check
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** [[file:../sprite-list.el::512][sprite-list-open-frame]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-open-frame
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+*** TODO [[file:../sprite-list.el::519][sprite-list-open-terminal-frame]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-open-terminal-frame
+:END:
+
+*no docstring*
+
+*** TODO [[file:../sprite-list.el::531][sprite-list-open-terminal-frame-choose]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-open-terminal-frame-choose
+:END:
+
+*no docstring*
+
+*** TODO [[file:../sprite-list.el::536][sprite-list-filter-role]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-filter-role
+:END:
+
+*no docstring*
+
+*** TODO [[file:../sprite-list.el::553][sprite-list-filter-daemon]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-filter-daemon
+:END:
+
+*no docstring*
+
+*** TODO [[file:../sprite-list.el::576][sprite-list-filter-status]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-filter-status
+:END:
+
+*no docstring*
+
+*** TODO [[file:../sprite-list.el::589][sprite-list-clear-filters]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-clear-filters
+:END:
+
+*no docstring*
+
+*** [[file:../sprite-list.el::599][sprite-list-menu]] :command:
+:PROPERTIES:
+:CUSTOM_ID: sprite-list-menu
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261214.50347/sprite-list.elc"
+
+** sprite-system
+
+*** [[file:../sprite-system.el::30][sprite-system-idle-timeout]] :option:
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-idle-timeout
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::35][sprite-system-idle-hook]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-idle-hook
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::42][sprite-system-start-idle-timer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-start-idle-timer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::50][sprite-system-stop-idle-timer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-stop-idle-timer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::56][sprite-system-sync-idle-timer]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-sync-idle-timer
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::71][sprite-system-add-on-idle]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-add-on-idle
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::80][sprite-system-remove-on-idle]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-remove-on-idle
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::92][sprite-system-before-sleep-hook]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-before-sleep-hook
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::97][sprite-system-after-sleep-hook]] :variable:
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-after-sleep-hook
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::121][sprite-system-start-logind-watch]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-start-logind-watch
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
+
+*** [[file:../sprite-system.el::173][sprite-system-stop-logind-watch]]
+:PROPERTIES:
+:CUSTOM_ID: sprite-system-stop-logind-watch
+:END:
+
+Cannot open doc string file "/home/tychoish/.emacs.d/elpa/sprite-20261213.162636/sprite-system.elc"
