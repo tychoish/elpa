@@ -1,0 +1,282 @@
+#+TITLE: Offloading Blocking Work, Compile Buffers, Batch Workers, and Sprite Caching
+#+OPTIONS: toc:2 num:nil
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:END:
+
+Long-running Emacs Lisp work (subprocess bursts such as =gh=/=git=
+queries, large directory or Org scans, byte-compilation, and package
+builds) freezes the foreground Emacs event loop when executed directly on
+the main thread.
+
+=sprite-future= provides the low-level transport for running a form in a
+worker sprite, but raw futures require every caller to reconstruct form
+quoting, ~default-directory~ and ~load-path~ propagation, ~require~ calls,
+local fallback, error unwrapping, and output streaming.
+
+=sprite-compile.el= packages three higher-level, non-invasive tools for
+pushing blocking work down to sprites and delivering results back to the
+main thread:
+
+| Tool | Use Case | Delivery Mechanism |
+| --- | --- | --- |
+| ~sprite-offload~ / ~with-sprite-offload~ | Async function/form offload to a daemon | ~:on-done~ / ~:on-error~ callbacks in main Emacs |
+| ~sprite-compile~ / ~with-sprite-compile~ | Interactive long-running tasks | Live ~compilation-mode~ buffer + ~:on-done~ value |
+| ~sprite-worker-run-async~ | Isolated fresh ~emacs -Q --batch~ child | Single callback with structured outcome plist |
+| ~sprite-cache-fetch~ / ~sprite-cache-*~ | Repeated expensive queries | Warm worker-sprite cache + stale-while-revalidate |
+
+For parallel fan-out across multiple items using multiple workers,
+continue using ~sprite-fleet-map~ and ~sprite-fleet-each~ from
+[[file:futures-and-fleet.org][Futures, Async/Await, and Fleet Coordination]].
+
+* Choosing the Right Tool
+:PROPERTIES:
+:CUSTOM_ID: choosing-the-right-tool
+:END:
+
+1. *Simple async offload (~sprite-offload~ / ~with-sprite-offload~)*:
+   Use when an existing feature (such as a dashboard refresh or
+   ~hitl-plan-collect~ collector) just needs to compute readable Lisp data
+   off the main thread and update a buffer or plan once done.
+2. *Live progress / diagnostics (~sprite-compile~ / ~with-sprite-compile~)*:
+   Use when the user benefits from watching incremental output, warnings,
+   or clickable file/line diagnostics in a ~compilation-mode~ buffer,
+   canceling with ~C-c C-k~, or re-running with ~g~.  Still supports
+   ~:on-done~ with the structured return value (e.g. to feed a ~hitl-plan~
+   buffer or refresh a dashboard when finished).
+3. *Warm cache (~sprite-cache-fetch~)*:
+   Use when data is expensive to recompute and queried repeatedly across
+   refreshes (such as GitHub PR state or repo status in =magit-dash=).
+   Stale-while-revalidate (~:max-stale~) returns cached data immediately
+   for instant UI rendering while refreshing asynchronously in the worker.
+4. *Multi-item parallel fan-out (~sprite-fleet-map~ / ~sprite-fleet-each~)*:
+   Use when mapping an independent operation over N items across N
+   workers.
+5. *Fresh-process batch isolation (~sprite-worker-run-async~)*:
+   Use when work must run in a clean, hermetic ~emacs -Q --batch~ child
+   process without loading =sprite= or =sprite-worker= inside the child
+   (for example, package load checks, byte-compilation, ERT runs, or
+   isolated file/note processing).
+
+* Ergonomic Offload
+:PROPERTIES:
+:CUSTOM_ID: ergonomic-offload
+:END:
+
+~sprite-offload~ invokes a function symbol with readable data arguments in
+a worker sprite and delivers the unwrapped value to ~:on-done~ (or error
+string to ~:on-error~) back in the calling Emacs:
+
+#+begin_src emacs-lisp
+(require 'sprite-compile)
+
+(sprite-offload #'my-pkg-scan-repos (list "~/src")
+                :require 'my-pkg
+                :on-done (lambda (repos) (my-pkg-render repos))
+                :on-error (lambda (msg) (message "Scan failed: %s" msg))
+                :fallback 'inline)
+#+end_src
+
+For ad-hoc bodies, use ~with-sprite-offload~:
+
+#+begin_src emacs-lisp
+(with-sprite-offload (:require 'my-pkg :directory default-directory
+                      :on-done #'my-pkg-apply)
+  (my-pkg-compute-status))
+#+end_src
+
+** Implications and Constraints
+:PROPERTIES:
+:CUSTOM_ID: offload-implications
+:END:
+
+- *Data-only boundary*: Arguments and return values must be readable Lisp
+  data (lists, strings, numbers, symbols, vectors, plists).  Buffers,
+  processes, markers, and closures cannot cross daemon boundaries.
+- *Explicit ~default-directory~ and ~require~*: Worker daemons run in
+  their own ~default-directory~ and may not have loaded the caller's
+  feature yet.  ~sprite-offload~ propagates ~default-directory~ (unless
+  overridden with ~:directory~), optionally adds ~:load-path~, and
+  requires ~:require~ inside the worker before evaluating.
+- *Distinct errors vs ~nil~*: Remote forms are wrapped in ~(:ok VALUE)~ /
+  ~(:err MESSAGE)~, so returning ~nil~ legitimately is never confused
+  with a remote error or dead connection.
+- *Main-thread state updates*: Buffer edits, ~tabulated-list-print~, UI
+  notifications, and ~hitl-plan~ updates always belong inside ~:on-done~
+  (which runs on the main Emacs thread), never inside the worker form.
+
+* Compile-Mode Streaming
+:PROPERTIES:
+:CUSTOM_ID: compile-mode-streaming
+:END:
+
+~sprite-compile~ and ~with-sprite-compile~ redirect ~standard-output~
+(~princ~, ~print~, ~terpri~) and ~message~ inside the worker sprite to a
+temporary log file, while a lightweight timer in the parent Emacs tails
+new bytes into a ~sprite-compile-mode~ buffer (derived from
+~compilation-mode~):
+
+#+begin_src emacs-lisp
+(with-sprite-compile (:buffer "*my-lint*"
+                      :require 'my-linter
+                      :directory project-root
+                      :on-done (lambda (summary)
+                                 (message "Finished: %d warnings"
+                                          (plist-get summary :warnings))))
+  (my-linter-run-with-progress))
+#+end_src
+
+Inside ~*my-lint*~:
+- Output appears incrementally as the sprite runs.
+- ~C-c C-k~ (~sprite-compile-kill~) cancels the underlying ~sprite-future~.
+- ~g~ (~sprite-compile-recompile~) re-runs the same operation.
+- Standard ~compilation-mode~ navigation (~next-error~ / ~M-g n~) works on
+  printed =FILE:LINE:= diagnostics.
+- On completion, the tail timer and temporary log file are cleaned up and
+  ~:on-done~ receives the form's return value in the parent Emacs.
+
+** Integrating with ~hitl-plan~ Collectors
+:PROPERTIES:
+:CUSTOM_ID: hitl-plan-integration
+:END:
+
+A ~hitl-plan-collect~ runner (~hitl-plan-collect-runner~) takes
+~(FN ARGS FEATURE ON-DONE ON-ERROR)~.  It maps directly to either
+~sprite-offload~ (silent collection) or ~sprite-compile~ (visible
+progress buffer during slow discovery):
+
+#+begin_src emacs-lisp
+(defun my-hitl-sprite-runner (fn args feature on-done on-error)
+  (sprite-offload fn args
+                  :require feature
+                  :fallback 'inline
+                  :on-done on-done
+                  :on-error on-error))
+#+end_src
+
+* Sprite as a Cache Source
+:PROPERTIES:
+:CUSTOM_ID: sprite-cache
+:END:
+
+Long-lived worker sprites preserve in-memory state across user commands.
+~sprite-cache-fetch~ stores computed results in the worker sprite's
+~sprite-compile--cache~ hash table with a per-entry TTL:
+
+#+begin_src emacs-lisp
+(sprite-cache-fetch
+ 'pr-status #'magit-dash-pr-status-collect-for-sprite
+ :sprite "work.0.worker"
+ :require 'magit-dash-pr-status
+ :ttl 120          ; fresh for 2 minutes
+ :max-stale 1800   ; serve stale up to 30 minutes while refreshing
+ :on-hit (lambda (data) (my-render data 'stale))
+ :on-done (lambda (fresh) (my-render fresh 'fresh))
+ :on-error (lambda (err) (message "Refresh error: %s" err)))
+#+end_src
+
+Behaviour by cache state:
+1. *Fresh hit* (age <= ~:ttl~): invokes ~:on-hit~ (or ~:on-done~) once
+   without running the producer.
+2. *Stale hit* (~:ttl~ < age <= ~:max-stale~): immediately invokes
+   ~:on-hit~ with the cached value so the UI renders at once, then
+   dispatches ~sprite-cache-refresh~ in the sprite and invokes ~:on-done~
+   with the updated value.
+3. *Miss* (absent or older than ~:max-stale~): runs the producer in the
+   sprite, caches the result, and invokes ~:on-done~.
+
+Use ~sprite-cache-put~ to seed values directly and
+~sprite-cache-invalidate~ (with a key or ~:all~) to drop stale entries.
+
+* Isolated Fresh-Process Batch Workers (=sprite-worker.el=)
+:PROPERTIES:
+:CUSTOM_ID: sprite-worker
+:END:
+
+=sprite-worker.el= executes Emacs Lisp forms in fresh ~emacs -Q --batch~
+child processes without loading =sprite= or =sprite-worker= inside the
+child.  It has *zero third-party dependencies* (Emacs 29.1+ built-ins
+=cl-lib=, =map=, =seq=, =subr-x= only), so it can be loaded standalone with
+~-L /path/to/sprite~.
+
+** Entry Points
+:PROPERTIES:
+:CUSTOM_ID: sprite-worker-entry-points
+:END:
+
+- ~sprite-worker-run-async~ =(FORM CALLBACK &key NAME DIRECTORY LOAD-PATH REPLACE-LOAD-PATH REQUIRE BINDINGS INPUT TIMEOUT MAX-OUTPUT-BYTES CATCH-ERRORS INHIBIT-LOCAL-VARIABLES ON-CANCEL)=:
+  Validates inputs, spawns an isolated ~emacs -Q --batch~ process, and
+  invokes ~CALLBACK~ once with an outcome plist after all timers,
+  processes, buffers, and temp files are cleaned up.  Returns a
+  ~sprite-worker-job~ handle.
+- ~sprite-worker-cancel~ =(JOB)=:
+  Idempotently cancels a running ~sprite-worker-job~, cleaning up all
+  owned resources and invoking ~:on-cancel~ once without calling the main
+  callback.  Returns ~t~ if cancelled or ~nil~ if already settled.
+- ~sprite-worker-job-live-p~ =(JOB)=:
+  Returns non-nil when ~JOB~ is in the ~running~ state with a live child
+  process.
+- ~sprite-worker-write-sexp-file~ =(FILE VALUE)=:
+  Validates that ~VALUE~ contains no unserializable objects (buffers,
+  processes, markers, frames, windows, overlays, or non-symbol
+  callables) and writes it as a single UTF-8 sexp to ~FILE~.
+- ~sprite-worker-read-sexp-file~ =(FILE)=:
+  Reads and returns a single UTF-8 sexp from ~FILE~, signaling an error if
+  the file is missing or empty.
+
+** Options and Outcome Plist
+:PROPERTIES:
+:CUSTOM_ID: sprite-worker-options-and-outcome
+:END:
+
+Key ~sprite-worker-run-async~ options:
+- ~:load-path~ / ~:replace-load-path~: Prepend directories to the child's
+  ~load-path~, or when ~:replace-load-path~ is non-nil, replace ~load-path~
+  completely with ~:load-path~.
+- ~:bindings~: Alist of ~(SYMBOL . VALUE)~ dynamically set in the child
+  before ~:require~ and ~FORM~.
+- ~:input~: Serializable value written to a temp file and bound to
+  ~input~ inside ~FORM~.
+- ~:catch-errors~: When non-nil (the default), wraps ~FORM~ in
+  ~condition-case~ so child Lisp errors are returned as structured
+  ~:status 'error~ / ~:kind 'child-error~ outcomes.  Pass ~nil~ to let
+  unhandled errors exit non-zero as ~:kind 'process-exit~.
+- ~:on-cancel~: Zero-argument callback invoked once if
+  ~sprite-worker-cancel~ cancels the job before completion.
+- ~:timeout~ / ~:max-output-bytes~ / ~:inhibit-local-variables~: Enforce
+  wall-clock timeout, per-stream stdout/stderr byte caps, and
+  file/directory local-variable suppression.
+
+~CALLBACK~ receives a plist:
+- Success: ~(:status ok :value VAL :exit-code 0 :stdout STR :stderr STR)~
+- Error / Timeout: ~(:status error|timeout :kind KIND :error MSG :exit-code CODE-OR-NIL :stdout STR :stderr STR)~
+  where ~:kind~ is one of ~child-error~, ~decode-error~, ~process-exit~,
+  ~spawn-error~, or ~timeout~.
+
+#+begin_src emacs-lisp
+(require 'sprite-worker)
+
+(sprite-worker-run-async
+ '(list :loaded (featurep 'my-pkg) :input input)
+ (lambda (outcome)
+   (if (eq (plist-get outcome :status) 'ok)
+       (message "Result: %S" (plist-get outcome :value))
+     (message "Worker failed (%s): %s"
+              (plist-get outcome :kind)
+              (plist-get outcome :error))))
+ :name "my-check"
+ :load-path (list "/path/to/my-pkg")
+ :require '(my-pkg)
+ :input '(:mode batch)
+ :timeout 30)
+#+end_src
+
+* Reference
+:PROPERTIES:
+:CUSTOM_ID: reference
+:END:
+
+- [[file:api.org][Sprite API Reference]]
+- [[file:futures-and-fleet.org][Futures, Async/Await, and Fleet Coordination]]

@@ -1,0 +1,879 @@
+This is mailx.info, produced by makeinfo version 7.1.1 from mailx.texi.
+
+INFO-DIR-SECTION Emacs
+START-INFO-DIR-ENTRY
+* mailx: (mailx).       Mail classification, attention tiers and triage for mu4e.
+END-INFO-DIR-ENTRY
+
+
+File: mailx.info,  Node: Top,  Next: Introduction,  Up: (dir)
+
+mailx Manual
+************
+
+* Menu:
+
+* Introduction::
+* Concepts::
+* Classification::
+* Review Buffer::
+* Attention Views and Tiers::
+* Bulk Triage::
+* Setup::
+
+-- The Detailed Node Listing --
+
+Concepts
+
+* Attention Tiers::
+* Tags and X-Label::
+* Unclassified Mail::
+* What a Rule Is::
+* Correspondents::
+* Proposals and Sources::
+* Plans and Exclusive Access::
+
+Classification
+
+* Stage One::
+* Stages Two and Three::
+* Rules::
+* Common Rule Tasks::
+
+Review Buffer
+
+* A Review Session from Start to Finish::
+* What Gets Saved::
+* Review States::
+* Review Keys::
+* Review Menu::
+* Choosing Folders and Tags::
+* Saving a Rule from a Line::
+* Inspecting Saved Rules and Precedence::
+* Discovering an Initial Ruleset::
+* Applying Accepted Lines::
+* Viewing Diagnostics with Logx::
+* Warnings in the Mode Line::
+
+Attention Views and Tiers
+
+* Bookmarks and Jumping::
+* Showing the Tier::
+* Changing a Tier::
+* Headers and Message Menus::
+
+Setup
+
+* Options Worth Knowing::
+* Common Tasks::
+
+
+
+File: mailx.info,  Node: Introduction,  Next: Concepts,  Prev: Top,  Up: Top
+
+1 Introduction
+**************
+
+‘mailx’ sorts your mail by how much attention it needs, not only by
+where it lives.  It stamps each message with an _attention tier_,
+proposes tiers and folders for mail that has none, and lets you review
+those proposals before any file is changed.
+
+   The usual flow is:
+
+  1. Mail arrives and is _unclassified_.
+  2. ‘mailx’ proposes a tier, a folder and tags for it, using your rules
+     and a few built-in heuristics.
+  3. You look over the proposals in a review buffer, fix what is wrong,
+     and accept the rest.
+  4. The accepted proposals become a _plan_ that you approve.  Only then
+     are messages stamped and moved.
+
+   Nothing is ever moved while you review.
+
+   This manual is the place to look up what a tier is, what the other
+terms mean, and how to do the common tasks.  The same text is available
+in Emacs with ‘C-h i d m mailx RET’, and the ‘mailx’ transient menus
+point their help at it.
+
+
+File: mailx.info,  Node: Concepts,  Next: Classification,  Prev: Introduction,  Up: Top
+
+2 Concepts
+**********
+
+The words below are used throughout the package.
+
+* Menu:
+
+* Attention Tiers::
+* Tags and X-Label::
+* Unclassified Mail::
+* What a Rule Is::
+* Correspondents::
+* Proposals and Sources::
+* Plans and Exclusive Access::
+
+
+File: mailx.info,  Node: Attention Tiers,  Next: Tags and X-Label,  Up: Concepts
+
+2.1 Attention Tiers
+===================
+
+A tier says how much attention a message needs.  There are five, listed
+from most to least attention:
+
+Tier      Meaning                                         Typical home
+-------------------------------------------------------------------------------
+reply     Personal mail that expects a response           inbox
+read      Substantive threads worth reading in full       archive or a topic
+cursory   Notices, receipts and updates you only skim     archive, receipts
+bulk      High-volume mailing lists and automated mail    a lists folder
+junk      Unsolicited mail and senders you unsubscribed   trash
+
+   The tier of a message is separate from its folder.  A message can be
+in ‘/archive’ and still be tier ‘read’.
+
+
+File: mailx.info,  Node: Tags and X-Label,  Next: Unclassified Mail,  Prev: Attention Tiers,  Up: Concepts
+
+2.2 Tags and X-Label
+====================
+
+A tier is stored in the message itself, in its ‘X-Label’ header, as
+‘tier:reply’, ‘tier:read’, ‘tier:cursory’, ‘tier:bulk’ or ‘tier:junk’.
+Free tags such as ‘receipt’ or ‘retain’ are stored in the same header.
+Because the tier lives in the file, it survives re-indexing and moving
+the message.
+
+   Tags may not contain spaces, commas or control characters, and may
+not begin with ‘tier:’.
+
+
+File: mailx.info,  Node: Unclassified Mail,  Next: What a Rule Is,  Prev: Tags and X-Label,  Up: Concepts
+
+2.3 Unclassified Mail
+=====================
+
+A message is _unclassified_ when it has no tier.  The query that selects
+unclassified mail is the option ‘mailx-unclassified-query’.  The review
+buffer, the Unclassified bookmark and ‘mailx-classify-batch’ all use it.
+Narrow it to a staging folder if you only want to classify part of your
+mail.
+
+
+File: mailx.info,  Node: What a Rule Is,  Next: Correspondents,  Prev: Unclassified Mail,  Up: Concepts
+
+2.4 What a Rule Is
+==================
+
+A rule is a small declarative description of a kind of message and what
+to do with it: which folder, which tier and which tags.  Rules are
+stored per mail root in ‘tools/mailx-rules.eld’.  The first matching
+rule wins, so keep narrow rules above broad ones.  See *note Rules::
+under Classification.
+
+
+File: mailx.info,  Node: Correspondents,  Next: Proposals and Sources,  Prev: What a Rule Is,  Up: Concepts
+
+2.5 Correspondents
+==================
+
+Correspondents are the people you have sent mail to.  Mail from a
+correspondent is proposed as ‘reply’.  ‘mailx’ learns them from the mu
+query in ‘mailx-sent-query’, which has no default because mu has no
+portable way to say "sent by me".
+
+
+File: mailx.info,  Node: Proposals and Sources,  Next: Plans and Exclusive Access,  Prev: Correspondents,  Up: Concepts
+
+2.6 Proposals and Sources
+=========================
+
+A proposal is what ‘mailx’ suggests for one message: a tier, a folder
+and tags.  Each proposal has a _source_ that says where it came from:
+‘rule:ID’ for a named rule, ‘heuristic’ for a built-in guess, or ‘none’
+when nothing could classify the message.
+
+
+File: mailx.info,  Node: Plans and Exclusive Access,  Prev: Proposals and Sources,  Up: Concepts
+
+2.7 Plans and Exclusive Access
+==============================
+
+A plan is a reviewable batch of changes, managed by the ‘hitl-plan’
+package.  Accepted proposals become a plan; you read it and approve it
+before anything happens.
+
+   If a running mu4e server owns the mail root, applying a plan goes
+through mu4e and the index stays current.  Otherwise files are moved
+directly, which requires _exclusive access_: stop mail delivery and sync
+tools first, then run ‘mu4e-update-index’ afterwards.
+
+
+File: mailx.info,  Node: Classification,  Next: Review Buffer,  Prev: Concepts,  Up: Top
+
+3 Classification
+****************
+
+When a message is classified, ‘mailx’ tries three stages and stops at
+the first one that gives a tier.
+
+* Menu:
+
+* Stage One::
+* Stages Two and Three::
+* Rules::
+* Common Rule Tasks::
+
+
+File: mailx.info,  Node: Stage One,  Next: Stages Two and Three,  Up: Classification
+
+3.1 Stage One
+=============
+
+Stage one is deterministic and local.  In order:
+
+  1. The first matching rule in the rules file.
+  2. A sender you have unsubscribed from becomes ‘junk’.
+  3. The tier, folder and tags of the nearest parent message in the
+     thread.  A parent you sent counts as ‘reply’.
+  4. A known correspondent becomes ‘reply’.
+  5. A receipt or invoice subject becomes ‘cursory’ with tags ‘receipt’
+     and ‘retain’.
+  6. A mailing-list message becomes ‘bulk’.
+
+
+File: mailx.info,  Node: Stages Two and Three,  Next: Rules,  Prev: Stage One,  Up: Classification
+
+3.2 Stages Two and Three
+========================
+
+Stage two is an optional local classifier.  Set
+‘mailx-statistical-classifier-function’, or
+‘mailx-statistical-classifier-command’ to run a program, and it receives
+header data only.
+
+   Stage three is an optional language-model fallback through ‘gptel’,
+used only when you pass an explicit trusted backend.  It also sees
+headers only, never message bodies.
+
+   A message that no stage can classify is still shown in the review
+buffer, with source ‘none’, so you can decide by hand.
+
+
+File: mailx.info,  Node: Rules,  Next: Common Rule Tasks,  Prev: Stages Two and Three,  Up: Classification
+
+3.3 Rules
+=========
+
+A rule is a property list.  The file holds a list of them:
+
+     ((:id example-receipts
+       :match (:and (:from "billing@example\\.com") (:subject "invoice"))
+       :folder "/archive"
+       :tier cursory
+       :tags ("receipt" "retain")
+       :source manual
+       :created "2026-11-29"))
+
+Field     Meaning
+----------------------------------------------------------------------
+:id       A unique symbol naming the rule
+:match    The condition, described below
+:folder   Destination folder, starting with a slash, or nil to stay
+:tier     One of the five tiers, or nil
+:tags     A list of tag strings
+
+   Conditions start with an operator.  Patterns are Emacs regular
+expressions, matched without regard to case.
+
+Operator                        Matches
+-------------------------------------------------------------------
+(:from RE)                      The From header
+(:to RE)                        The To or Cc headers
+(:list RE)                      The mailing list id
+(:subject RE)                   The subject
+(:maildir RE)                   The folder the message is in now
+(:tag STRING)                   A tag equal to STRING
+(:has-unsubscribe)              The message has list headers
+(:and ...) (:or ...) (:not C)   Combinations of conditions
+
+   The first matching rule wins.  A broad rule above a specific one
+hides it: if ‘(:from "example")’ is listed before ‘(:from
+"boss@example")’, mail from the boss matches the broad rule and the
+second rule never runs.
+
+
+File: mailx.info,  Node: Common Rule Tasks,  Prev: Rules,  Up: Classification
+
+3.4 Common Rule Tasks
+=====================
+
+   • Create a rule from a message in mu4e with
+     ‘mailx-generate-refile-rule’.  It prefers the list identity, then
+     sender or recipient field, and prefills an exact-match regexp using
+     the identity or address, not a display name.  Edit that regexp to
+     broaden the match (for example, to an entire domain), or choose
+     another field.  It previews how many messages the rule would match
+     before saving.
+   • See which rule classifies a message, and which later rules it
+     hides, with ‘mailx-explain-rules’.
+   • Edit the rules file directly with ‘mailx-rules-find-file’.
+   • Confirmed rules are already saved in ‘tools/mailx-rules.eld’ under
+     the active mail root.  Open them with ‘M-x mailx-rules-find-file’.
+     In the review buffer, ‘c’ promotes the selected classification to a
+     saved rule; accepting or applying a classification alone does not
+     create a rule.
+   • Write delivery-time filters with ‘M-x mailx-rules-export-all’.
+     This exports the saved rules to ‘tools/mailx-generated.procmailrc’
+     and ‘tools/fdm.conf’ under the active mail root, reporting
+     unsupported rule/target pairs.  Do not edit the generated files by
+     hand.
+
+
+File: mailx.info,  Node: Review Buffer,  Next: Attention Views and Tiers,  Prev: Classification,  Up: Top
+
+4 Review Buffer
+***************
+
+‘M-x mailx-review’ classifies unclassified mail without changing it and
+lists one proposal per line.  You can also open it from the mu4e actions
+menu or from the headers and message menus.
+
+   The columns are the review state, the tier, the folder, the tags, the
+source, the sender and the subject.  The newest mail comes first when
+the option ‘mailx-review-newest-first’ is non-nil, which is the default.
+At most ‘mailx-review-limit’ messages are loaded at once; when more may
+remain, the mode line says so, as ‘[newest N]’.
+
+* Menu:
+
+* A Review Session from Start to Finish::
+* What Gets Saved::
+* Review States::
+* Review Keys::
+* Review Menu::
+* Choosing Folders and Tags::
+* Saving a Rule from a Line::
+* Inspecting Saved Rules and Precedence::
+* Discovering an Initial Ruleset::
+* Applying Accepted Lines::
+* Viewing Diagnostics with Logx::
+* Warnings in the Mode Line::
+
+
+File: mailx.info,  Node: A Review Session from Start to Finish,  Next: What Gets Saved,  Up: Review Buffer
+
+4.1 A Review Session from Start to Finish
+=========================================
+
+  1. Select the mail account with ‘C-c m a’, then fetch and index its
+     mail with ‘C-c m u’.  Wait for the update to finish before opening
+     review.
+  2. Run ‘M-x mailx-review’, or press ‘r’ in the headers or message menu
+     (‘C-c m h’).  The table shows proposals for the active mail root's
+     unclassified mail.  Source identifies a matching rule, a heuristic,
+     or ‘none’ when no classification was found.
+  3. Inspect a proposal.  Use ‘n’ and ‘p’ to move between lines, and ‘v’
+     to inspect the raw message.  Correct its tier with ‘t’, its
+     destination with ‘f’, and its optional tags with ‘l’.  Select a
+     region to edit several proposals together.  A line needs both a
+     tier and a folder before it can be accepted.
+  4. If future messages should receive the same treatment, save a rule
+     with ‘c’.  To choose the matching scope explicitly, use ‘C-u c’ or
+     open the review menu with ‘?’ and press ‘p s’.  Inspect the match
+     count and any warning about an earlier rule before confirming.
+     This step is optional when handling a message only once.
+  5. Press ‘a’ to accept the proposal, ‘s’ to skip it, or ‘u’ to reset
+     it.  These decisions also work on a region.  Editing an accepted
+     proposal returns it to pending, so accept it again after correcting
+     it.
+  6. Press ‘x’ to turn all accepted entries into a plan.  Review the
+     proposed operations there, then approve and apply the plan to stamp
+     tiers and tags and move messages to their destinations.  A row
+     marked planned means it was placed in a plan; it does not mean the
+     plan was applied.  Use ‘o’ on that row to reopen its plan.
+  7. Return to review and press ‘g’ to load fresh proposals.  If the
+     plan applied through a running mu4e server, its index is kept
+     current.  If it moved files directly, run ‘M-x mu4e-update-index’
+     before refreshing.
+
+   Stop external delivery and sync clients before applying a plan, as
+described under Applying Accepted Lines.  Fetching, proposing, deciding,
+and saving a rule are separate steps from applying changes to mail.
+
+
+File: mailx.info,  Node: What Gets Saved,  Next: Review States,  Prev: A Review Session from Start to Finish,  Up: Review Buffer
+
+4.2 What Gets Saved
+===================
+
+Action                         Result                                             Changes messages?
+------------------------------------------------------------------------------------------------------
+‘t’, ‘f’, ‘l’                  Edit proposals in this review buffer               No
+‘a’, ‘s’, ‘u’                  Set decisions in this review buffer                No
+‘c’ or menu ‘p s’              Confirm and save a reusable rule                   No
+‘x’                            Create a saved plan from all accepted entries      No
+Approve and apply the plan     Stamp classification and move messages             Yes
+‘M-x mailx-rules-export-all’   Export saved rules as procmail/fdm configuration   No
+
+   Rules are saved under the active mail root in
+‘tools/mailx-rules.eld’.  Open that file with ‘M-x
+mailx-rules-find-file’ or review-menu ‘r f’.  Accepting or applying a
+message's classification does not create a rule; saving a rule does not
+accept the current proposal or apply it to messages.
+
+   Review decisions belong to the current buffer.  Reclassification asks
+before discarding accept/skip decisions.  If you have just taught a rule
+and want to see its effect across the batch, press ‘g’ before making the
+decisions you intend to keep, or finish planning the accepted entries
+first.
+
+   For example, to teach mailx how to handle a newsletter, set its tier
+to ‘read’ and folder to ‘/lists/example’.  Use ‘C-u c’ and choose ‘list’
+if the message has a mailing-list identity, inspect the preview, and
+confirm the rule.  Press ‘g’ to propose that classification for the
+other messages, inspect them, accept the desired entries, and press ‘x’
+to stage the plan.
+
+
+File: mailx.info,  Node: Review States,  Next: Review Keys,  Prev: What Gets Saved,  Up: Review Buffer
+
+4.3 Review States
+=================
+
+Each line is in one of four states.
+
+pending
+     Not yet decided.
+accepted
+     Will be included in the plan.
+skipped
+     Left alone for now.
+planned
+     Already in a plan; it can no longer be edited.
+
+   Editing an accepted line sends it back to pending, so everything
+accepted is exactly what you reviewed.
+
+
+File: mailx.info,  Node: Review Keys,  Next: Review Menu,  Prev: Review States,  Up: Review Buffer
+
+4.4 Review Keys
+===============
+
+Press ‘?’ or ‘m’ for a menu that shows all of these.  Commands that edit
+or decide act on the line at point, or on every line in the region.
+
+Key   Action
+-------------------------------------------------------------
+a     Accept the proposal and move on
+s     Skip it and move on
+u     Reset it to pending
+d     Choose accepted, skipped or pending from a list
+*     Accept every pending line that has a tier and folder
+t     Set the tier
+f     Set the folder, with completion
+l     Set the tags, with completion
+c     Save a rule that reproduces this line
+x     Turn the accepted lines into a plan
+o     Reopen the plan holding this line
+v     View the raw message file
+g     Reclassify, after asking if decisions would be lost
+?     Open the review menu
+m     Open the review menu
+h     Show Emacs help for the mode
+
+
+File: mailx.info,  Node: Review Menu,  Next: Choosing Folders and Tags,  Prev: Review Keys,  Up: Review Buffer
+
+4.5 Review Menu
+===============
+
+Press ‘?’ or ‘m’ inside the review buffer to open ‘mailx-review-menu’.
+Single-key actions such as ‘a’, ‘t’ and ‘x’ also work directly in the
+buffer.  The sequences below are menu keys: open the menu first, then
+type both lowercase letters in order.  View-option commands keep the
+menu open.
+
+Menu key          Action
+------------------------------------------------------------------------------------------
+‘p s’             Save the current proposal as a rule, choosing address, domain or list
+‘r f’             Open the active mail root's saved rules file
+‘i’               Start guided discovery of an initial ruleset
+‘w t’             Show or hide the tier column
+‘w f’             Filter by tier, untiered, or all entries
+‘w s’             Toggle newest/oldest first and reload proposals
+‘w n’             Change the sample limit and reload proposals
+‘1’ through ‘5’   Toggle reply, read, cursory, bulk or junk on the selected proposals
+‘0’               Cycle the tier
+
+   Filtering changes which rows are visible.  It does not limit ‘*’
+(accept all ready proposals) or ‘x’ (plan all accepted entries): those
+commands include entries hidden by the filter.  Return ‘w f’ to all
+entries before checking the whole batch.  Changing order or limit
+reloads proposals and asks before discarding decisions, just like ‘g’.
+
+
+File: mailx.info,  Node: Choosing Folders and Tags,  Next: Saving a Rule from a Line,  Prev: Review Menu,  Up: Review Buffer
+
+4.6 Choosing Folders and Tags
+=============================
+
+Folder completion offers the folders mu4e has indexed, the Maildir
+folders found on disk under the mail root, the folders your rules use,
+and your archive and trash folders.  A folder must begin with a slash
+and may not contain ‘..’.
+
+   Tag completion offers tags from your rules, from mu4e labels and from
+the other lines in the buffer.  Separate several tags with a comma or a
+space.
+
+
+File: mailx.info,  Node: Saving a Rule from a Line,  Next: Inspecting Saved Rules and Precedence,  Prev: Choosing Folders and Tags,  Up: Review Buffer
+
+4.7 Saving a Rule from a Line
+=============================
+
+Press ‘c’ to save a rule that reproduces the line at point.  The rule
+prefers the message's mailing-list identity, then its exact sender
+address, then an exact recipient address when the sender is missing.  It
+never falls back to a subject.  With a prefix argument, or ‘p s’ in the
+menu, choose address, list, recipient (‘to’), or an explicitly broader
+sender domain yourself.
+
+   Before saving, ‘mailx’ shows how many messages the rule matches and
+warns when an earlier rule already matches this message, since that rule
+would win.  New rules are added last and existing rules are never
+reordered.  Press ‘g’ afterwards to reclassify the remaining lines.
+
+
+File: mailx.info,  Node: Inspecting Saved Rules and Precedence,  Next: Discovering an Initial Ruleset,  Prev: Saving a Rule from a Line,  Up: Review Buffer
+
+4.8 Inspecting Saved Rules and Precedence
+=========================================
+
+Run ‘M-x mailx-rules-list’ or press ‘C-c m l’ to browse the active mail
+root's saved rules.  Inside review, ‘r v’ opens the same view; the
+review menu also lists it.  The table shows evaluation order, rule ID,
+actual condition, tier, folder, tags, and source.  Its order is fixed to
+match the rules file: the first matching rule wins.  Use ‘RET’ for full
+details, ‘e’ to edit the saved file explicitly, and ‘g’ to reload it.
+Browsing never changes mail or rules.
+
+   The save prompt now shows the actual condition before its match
+count.  Subjects listed afterward are examples of matching messages;
+they do not mean the rule matches subject text.  If an earlier rule
+shadows the new rule, appending it does not change how that message is
+classified.  Compare the two conditions and outcomes in the rules view
+before deciding whether to edit or reorder rules.  No rule is
+automatically removed or reordered when you save.
+
+   For example, a new domain rule and an earlier imported sender rule
+may both send a message to ‘/shopping’ as ‘cursory’ with the same tags.
+Saving the new rule succeeds, but refreshing produces the same result
+because the earlier rule still wins.  The saved rule and the current
+classification are separate things to inspect.
+
+
+File: mailx.info,  Node: Discovering an Initial Ruleset,  Next: Applying Accepted Lines,  Prev: Inspecting Saved Rules and Precedence,  Up: Review Buffer
+
+4.9 Discovering an Initial Ruleset
+==================================
+
+Run ‘M-x mailx-discover-rules’, press ‘d’ in the headers or message
+menu, or ‘i’ in the review menu.  Edit the mu query (unclassified mail
+by default) and choose a sample limit.  Discovery groups messages by
+mailing list or exact sender, with the largest groups first.  Messages
+already covered by a rule are skipped.  Messages without a list or
+sender are omitted.
+
+   For each group, inspect example subjects and choose classify, skip,
+or finish.  Choose an attention tier and destination folder.  The
+existing rule preview shows matches across the full index and asks
+before saving each rule.  Saved rules are appended to the current mail
+root's ruleset; existing rules remain.  C-g or finishing preserves rules
+already confirmed.  Discovery does not move or stamp messages.  The
+sample is bounded, so repeat with another query or a larger limit to
+explore more mail.
+
+   After saving rules, open ‘mailx-review’ to inspect their
+classifications, accept the desired proposals, and use ‘x’ to stage a
+plan for review and apply.
+
+
+File: mailx.info,  Node: Applying Accepted Lines,  Next: Viewing Diagnostics with Logx,  Prev: Discovering an Initial Ruleset,  Up: Review Buffer
+
+4.10 Applying Accepted Lines
+============================
+
+Press ‘x’ to group the accepted lines by tier, folder and tags and open
+them as a plan for review.  Approve the plan to stamp and move the
+messages.  Press ‘o’ on any planned line to reopen its plan.
+
+   Messages whose files have disappeared are dropped when the buffer
+loads and counted in the mode line, for example ‘[2 stale]’.  Run
+‘mu4e-update-index’ and press ‘g’ to reload.
+
+
+File: mailx.info,  Node: Viewing Diagnostics with Logx,  Next: Warnings in the Mode Line,  Prev: Applying Accepted Lines,  Up: Review Buffer
+
+4.11 Viewing Diagnostics with Logx
+==================================
+
+Mailx writes operational diagnostics to ‘logx’, using categories
+beginning with ‘mailx.’.  Run ‘M-x logx-show-logs’ and press ‘c’ to
+filter by ‘^mailx\.’.  Examples include ‘mailx.classify’,
+‘mailx.review’, ‘mailx.rules’, ‘mailx.capture’, ‘mailx.bulk’,
+‘mailx.views’, and ‘mailx.discovery’.  Log events include context such
+as the mail root, rule ID, plan ID, counts, or the failed message path
+where applicable.
+
+   Routine results use info level.  Per-batch progress uses debug level
+and is hidden at the default info threshold.  To investigate progress,
+configure ‘logx-category-levels’ with ‘(mailx.classify . debug)’.
+Problems requiring attention use warn or error level.  Logx controls
+storage, filtering, and any optional echo-area mirroring; mailx does not
+enable mirroring itself.
+
+   Interactive questions and actionable errors remain interactive.
+Review notices also remain visible in the mode line, so the logs
+complement the review table and saved plans.  Mu4e's own messages still
+belong to mu4e.
+
+
+File: mailx.info,  Node: Warnings in the Mode Line,  Prev: Viewing Diagnostics with Logx,  Up: Review Buffer
+
+4.12 Warnings in the Mode Line
+==============================
+
+   • ‘[no sent query]’ means ‘mailx-sent-query’ is unset, so known
+     correspondents are not detected and nothing is proposed as reply.
+   • ‘[correspondents failed]’ means refreshing the correspondents did
+     not work; the logx event names the error.
+   • ‘[N stale]’ means N indexed paths no longer exist on disk.  The
+     messages may have moved to other folders.  Mu4e's "cannot read"
+     process-filter errors can have the same cause: after applying a
+     plan that moves files directly, run ‘M-x mu4e-update-index’, then
+     press ‘g’ in review.
+   • "No accepted entries" means ‘x’ has nothing new to plan.  Accept
+     proposals with ‘a’, or use ‘o’ on a planned row to reopen an
+     existing plan.  A plan reporting "complete: N done, 0 failed"
+     succeeded.
+   • ‘[newest N]’ or ‘[first N]’ means the limit was reached and more
+     mail may remain.
+
+
+File: mailx.info,  Node: Attention Views and Tiers,  Next: Bulk Triage,  Prev: Review Buffer,  Up: Top
+
+5 Attention Views and Tiers
+***************************
+
+* Menu:
+
+* Bookmarks and Jumping::
+* Showing the Tier::
+* Changing a Tier::
+* Headers and Message Menus::
+
+
+File: mailx.info,  Node: Bookmarks and Jumping,  Next: Showing the Tier,  Up: Attention Views and Tiers
+
+5.1 Bookmarks and Jumping
+=========================
+
+With ‘mailx-global-mode’ on, mu4e gets a bookmark for unclassified mail,
+one for each tier, one for receipts and records, and two for recent
+mail.  ‘M-x mailx-jump-to-tier’ picks a tier and shows each one with its
+unread count.  ‘M-x mailx-jump-unclassified’ shows the mail that still
+needs a tier.
+
+
+File: mailx.info,  Node: Showing the Tier,  Next: Changing a Tier,  Prev: Bookmarks and Jumping,  Up: Attention Views and Tiers
+
+5.2 Showing the Tier
+====================
+
+The tier appears as a column in the mu4e headers view, as a field in the
+message view, and as a column in the review buffer.
+‘mailx-views-toggle-tier-display’ shows or hides it in whichever of
+these you are in.  It is also bound to ‘v t’ in the headers and message
+menus, and ‘w t’ in the review menu.
+
+
+File: mailx.info,  Node: Changing a Tier,  Next: Headers and Message Menus,  Prev: Showing the Tier,  Up: Attention Views and Tiers
+
+5.3 Changing a Tier
+===================
+
+These commands work on the message at point in the headers and message
+views, and on the line at point in the review buffer.
+
+   • ‘mailx-set-tier’ picks a tier, or none to clear it.
+   • ‘mailx-toggle-tier’ sets a tier, or clears it if the message
+     already has it.
+   • ‘mailx-cycle-tier’ steps through the tiers and then back to none.
+   • ‘mailx-toggle-tier-reply’, ‘mailx-toggle-tier-read’,
+     ‘mailx-toggle-tier-cursory’, ‘mailx-toggle-tier-bulk’ and
+     ‘mailx-toggle-tier-junk’ toggle one tier each.
+
+   In the headers and message views these rewrite the message file in
+place, keep its name and flags, and ask a running mu4e to re-read it.
+
+
+File: mailx.info,  Node: Headers and Message Menus,  Prev: Changing a Tier,  Up: Attention Views and Tiers
+
+5.4 Headers and Message Menus
+=============================
+
+‘C-c m x’ runs ‘mailx-execute-extended-command’: the standard
+extended-command picker restricted to interactive commands beginning
+with ‘mu4e-’ or ‘mailx-’.  A prefix argument is passed through to the
+selected command.
+
+   ‘C-c m h’ opens ‘mailx-headers-menu’ in the headers view and
+‘mailx-view-menu’ in the message view.  Change the keys with
+‘mailx-headers-menu-key’ and ‘mailx-view-menu-key’, or set either to nil
+for no binding.  Both are also in the mu4e actions menu as _mailx menu_.
+
+   Both menus put the tier toggles on ‘1’ to ‘5’, with a mark showing
+which is current, ‘t’ to choose, ‘0’ to cycle and ‘v t’ to show or hide
+the tier.  They also reach the review buffer, rule creation, the rules
+file, account switching and jumping to a tier.  The headers menu adds
+staging a bulk plan and capturing an Org task; the message menu adds
+reply, unsubscribe and capture.
+
+   ‘mailx-unsubscribe’ prefers the email option in a message's
+List-Unsubscribe header.  It opens a draft with the supplied address,
+subject, and body for you to review and send.  If only a website is
+offered, it opens that website.  A prefix argument lets you choose from
+all advertised methods instead.
+
+
+File: mailx.info,  Node: Bulk Triage,  Next: Setup,  Prev: Attention Views and Tiers,  Up: Top
+
+6 Bulk Triage
+*************
+
+From a headers buffer, ‘mailx-bulk-stage-current-view’ turns every
+visible message into a plan.  ‘mailx-bulk-mark-view-read’ stages a
+mark-read plan for the view.  In the plan buffer you queue actions such
+as mark read, refile, tag, classify, unsubscribe, block sender and
+expire older, and approve them together.
+
+   Folder and tier prompts in these actions use the same completion as
+the review buffer.
+
+
+File: mailx.info,  Node: Setup,  Prev: Bulk Triage,  Up: Top
+
+7 Setup
+*******
+
+Enable the global mode and tell ‘mailx’ what you have sent:
+
+     (use-package mailx
+       :commands (mailx-global-mode mailx-make-context)
+       :init
+       (mailx-global-mode 1)
+       :config
+       (setq mailx-default-maildir "~/mail"
+             mailx-archive-folder "/archive"
+             mailx-sent-query "maildir:/sent")
+       (setq mu4e-contexts
+             (list
+              (mailx-make-context
+               :name "personal"
+               :full-name "Your Name"
+               :address "you@example.com"
+               :maildir "~/mail"
+               :command "mbsync personal"))))
+
+* Menu:
+
+* Options Worth Knowing::
+* Common Tasks::
+
+
+File: mailx.info,  Node: Options Worth Knowing,  Next: Common Tasks,  Up: Setup
+
+7.1 Options Worth Knowing
+=========================
+
+Option                      Purpose
+-----------------------------------------------------------------------------
+mailx-unclassified-query    What counts as unclassified
+mailx-sent-query            Mu query for mail you sent
+mailx-review-limit          Messages loaded into the review buffer
+mailx-review-newest-first   Newest or oldest first
+mailx-freemail-domains      Legacy setting; all sender proposals are exact
+mailx-headers-menu-key      Key for the headers menu
+mailx-view-menu-key         Key for the message menu
+
+
+File: mailx.info,  Node: Common Tasks,  Prev: Options Worth Knowing,  Up: Setup
+
+7.2 Common Tasks
+================
+
+   • Fetch mail and update the index with ‘C-c m u’
+     (‘mu4e-update-mail-and-index’), then use ‘mailx-review’ to classify
+     it.
+
+   • Classify new mail: ‘M-x mailx-review’, fix the proposals, press ‘x’
+     and approve the plan.
+   • Teach ‘mailx’ about a sender: press ‘c’ on a line in the review
+     buffer, then ‘g’.
+   • Find out why a message went where it did: ‘M-x
+     mailx-explain-rules’.
+   • Fix a single message's tier: press ‘C-c m h’ and then ‘1’ to ‘5’.
+   • Hide the tier column: press ‘C-c m h’ and then ‘v t’.
+
+
+
+Tag Table:
+Node: Top219
+Node: Introduction1268
+Node: Concepts2307
+Node: Attention Tiers2639
+Node: Tags and X-Label3494
+Node: Unclassified Mail4073
+Node: What a Rule Is4532
+Node: Correspondents4982
+Node: Proposals and Sources5384
+Node: Plans and Exclusive Access5830
+Node: Classification6432
+Node: Stage One6748
+Node: Stages Two and Three7347
+Node: Rules8000
+Node: Common Rule Tasks9625
+Node: Review Buffer10987
+Node: A Review Session from Start to Finish12023
+Node: What Gets Saved14415
+Node: Review States16350
+Node: Review Keys16806
+Node: Review Menu17768
+Node: Choosing Folders and Tags19317
+Node: Saving a Rule from a Line19898
+Node: Inspecting Saved Rules and Precedence20790
+Node: Discovering an Initial Ruleset22318
+Node: Applying Accepted Lines23596
+Node: Viewing Diagnostics with Logx24206
+Node: Warnings in the Mode Line25489
+Node: Attention Views and Tiers26590
+Node: Bookmarks and Jumping26860
+Node: Showing the Tier27332
+Node: Changing a Tier27821
+Node: Headers and Message Menus28693
+Node: Bulk Triage30107
+Node: Setup30648
+Node: Options Worth Knowing31392
+Node: Common Tasks32053
+
+End Tag Table
+
+
+Local Variables:
+coding: utf-8
+End:
